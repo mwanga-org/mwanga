@@ -1,0 +1,10 @@
+sample_tokens.json is copied verbatim from the official OpenPAYGO test corpus.
+
+Source:
+- https://github.com/tindNan/OPENPAYG-node/blob/main/test/vectors/sample_tokens.json
+- Upstream comment: copied from https://github.com/EnAccess/OpenPAYGO-js/blob/main/test/sample_tokens.json (same file ships with the official Python implementation)
+
+License: Apache-2.0 (OpenPAYGO Token project)
+Upstream commit used: f3e8b314a21cb3af80876e79258fce7e258ae13a
+SHA-256 of sample_tokens.json:
+287415d1c4d043e43ad6f2633d2feb846616620f5cbcc040220dd9fab14d0dc7
