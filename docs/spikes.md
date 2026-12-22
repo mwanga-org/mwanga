@@ -1,6 +1,6 @@
 # Mwanga — Spike Plan and Results
 
-**Status:** Step 0 complete. S1 complete: **GO**. S2–S4 not started.
+**Status:** Step 0 complete. S1 and S2 complete: **GO**. S3 in progress (DEX swap recipe worked for S2). S4 not started.
 **Date:** 2026-12-22 (UTC)
 **Deadline:** 2026-12-29, 20:00 UTC
 **Repo:** https://github.com/mwanga-org/mwanga
@@ -22,8 +22,8 @@
 | # | Question | Method | Pass criteria | Fallback | Timebox | Status |
 |---|---|---|---|---|---|---|
 | S1 | Does `openpayg-token-node` 1.0.0 work on the pinned Node? What are the exact count and parity rules? | In a scratch dir, install `openpayg-token-node@1.0.0`. Run its 80 official vectors and lifecycle tests. Generate days and 998 tokens with `Server`; decode with `Meter`; record counts from start 0. Cross-check 3 tokens with `openpaygo` (Python). | 80/80 vectors pass; lifecycle scenario passes; parity and +1/+2 count rules confirmed; 998 disables PAYGo; Python cross-check matches. | OpenPAYGO-python or OpenPAYGO-js as the token oracle. If tokens still do not interoperate, stop and ask. | 2 h | **GO** (2026-12-22) |
-| S2 | Does `pay(customer, lease_id, days)` work on testnet with the real testnet USDC SAC (nested token auth)? | Deploy a minimal `pay`-only contract (or the Step 2 contract if ready) with the USDC SAC fixed at deploy. Build `pay` with the customer key: simulate, assemble auth, sign, send. Check USDC moved customer → operator and the contract balance is 0. Record TTL behavior. | Tx hash on testnet; USDC balance delta matches `price_per_day7 × days`; contract USDC balance 0; lease `paid_days` updated; TTL note recorded here. | Fix auth assembly in the SDK. Do not change the contract design. If the SAC path fails entirely, stop and ask. | 2 h | Not started |
-| S3 | How do we get testnet USDC for the demo customer and operator repeatably? | Try the Circle testnet USDC faucet, a DEX swap from Friendbot XLM, or a transfer from a known holder. Record exact steps and limits. | Repeatable recipe for the demo customer (target 50 USDC, warn below 14) and the operator, or a recorded `TMUSDC` decision. Asset decision recorded here. | `TMUSDC` team test dollar via `deploy --test-dollar`: clearly labelled everywhere, `isTestDollar: true`; contract takes the asset at deploy. | 2 h | Not started |
+| S2 | Does `pay(customer, lease_id, days)` work on testnet with the real testnet USDC SAC (nested token auth)? | Deploy a minimal `pay`-only contract (or the Step 2 contract if ready) with the USDC SAC fixed at deploy. Build `pay` with the customer key: simulate, assemble auth, sign, send. Check USDC moved customer → operator and the contract balance is 0. Record TTL behavior. | Tx hash on testnet; USDC balance delta matches `price_per_day7 × days`; contract USDC balance 0; lease `paid_days` updated; TTL note recorded here. | Fix auth assembly in the SDK. Do not change the contract design. If the SAC path fails entirely, stop and ask. | 2 h | **GO** (2026-12-22) |
+| S3 | How do we get testnet USDC for the demo customer and operator repeatably? | Try the Circle testnet USDC faucet, a DEX swap from Friendbot XLM, or a transfer from a known holder. Record exact steps and limits. | Repeatable recipe for the demo customer (target 50 USDC, warn below 14) and the operator, or a recorded `TMUSDC` decision. Asset decision recorded here. | `TMUSDC` team test dollar via `deploy --test-dollar`: clearly labelled everywhere, `isTestDollar: true`; contract takes the asset at deploy. | 2 h | In progress (DEX swap worked for S2) |
 | S4 | Can the one-button demo run on the host inside the time limit? | Deploy a stub app to the chosen host (one Node process + persistent disk). Measure a 6-tx run. Test SQLite writes on the persistent disk. | Hosted URL needs no wallet; one run completes inside the target; SQLite writes survive a restart; clear `low_funds` path. | Local demo + 90 s video; keep `/demo` locally. | 1 h | Not started |
 
 **Gate (end of day 1):** S1 and S2 proven. Token strings, counts and a tx hash are in this file. The asset decision is recorded. If S1 or S2 fails, stop and ask the human.
@@ -82,30 +82,82 @@ The local Node `v22.22.1` build reports `process.features.typescript = false`. T
 - No stop-and-ask event for S1.
 - The contract rule in `ARCHITECTURE.md` §4.7 (days = even count, ownership = odd count, count = last + 1 or + 2, ownership value 998) matches the library.
 
-## 4. S2 plan — real `pay` with testnet USDC SAC — NOT STARTED
+## 4. S2 result — real `pay` with testnet USDC SAC (2026-12-22) — GO
 
-**Question:** Does `pay(customer, lease_id, days)` work on testnet with the real testnet USDC SAC (nested token auth)?
+S2 passed. A real testnet `pay(customer, lease_id, days)` moved testnet USDC from the customer to the operator through the real USDC SAC, and the contract balance stayed 0.
 
-**Prerequisites:**
+### 4.1 Environment and CLI upgrade
 
-- Upgrade Stellar CLI from `28.1.0` to pinned `30.0.1` (system install; confirm with the human).
-- Testnet operator and customer accounts with XLM.
-- Testnet USDC for the customer (use the S3 recipe if it is ready first).
-- Testnet USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (7 dp).
+- Stellar CLI upgraded from `28.1.0` to pinned `30.0.1` using the official `stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz` release.
+- Release SHA-256: `48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f`, which matches the GitHub release digest.
+- `stellar --version`: `stellar 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390)`; `stellar-xdr 30.0.0`; `xdr 4f524bbac80c781c06e4fb5fc93a2d0d331d6705`.
+- Contract SDK: `soroban-sdk 30.0.0`; built with `stellar contract build` for `wasm32v1-none`.
+- SDK for the pay script: `@stellar/stellar-sdk 17.4.0`; Node `22.22.1`.
+- Testnet: protocol 30; passphrase `Test SDF Network ; September 2015`; RPC `https://soroban-testnet.stellar.org`; Horizon `https://horizon-testnet.stellar.org`.
 
-**Steps:**
+### 4.2 Testnet setup and contract
 
-1. Build and deploy a minimal `pay`-only contract (or the Step 2 `mwanga-lease` contract if ready) with the USDC SAC fixed in the constructor. Record the contract ID.
-2. Create a lease: operator, customer, price `5_000_000` raw/day (0.50 USDC), total days `14`, start count `0`.
-3. Build `pay(customer, lease_id, 7)` with `@stellar/stellar-sdk 17.4.0`: simulate, assemble auth entries, sign with the customer key, send, and poll `getTransaction`.
-4. Check: tx succeeds; USDC moved customer → operator by `35_000_000` raw (3.50 USDC); contract USDC balance is `0`; lease `paid_days` is `7`; `payment_recorded` event is emitted.
-5. Record the tx hash, Stellar Expert link, ledger close time, and TTL behavior (how much to bump on writes).
+- Minimal scratch `s2-pay` contract (S2 only, not the Step 2 `mwanga-lease` contract): constructor takes the USDC SAC; functions `create_lease`, `pay`, `get_lease`, `usdc_balance`; `pay` calls the SAC `transfer(customer → operator)` and stores `paid_days`. It has no event, no token logic, and lease id is fixed to 1. Scratch source was removed after recording results.
+- Real testnet USDC SAC fixed at deploy: `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (7 dp, issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`).
+- **Contract ID:** `CAVFW7CLZQ4YAWBG7EOII66CE5NK2523THXWKXCUFRFMNPB5MX65OBFL`
+- **WASM hash:** `649ff3d568de8eca4183f639759d0ee93caa1344ba92830118603c0dd9c9a860`
+- Upload tx: `1116cc07f482e1fbe9edeca4990e5b7df3fc3c16d1885797980c44a76e738146`; deploy tx: `8f475372f8d5920c204c49b872133bca00d191a29e57b2f5ea2abdce4984bc8d`.
+- Testnet accounts (public keys only; secrets were scratch and are not in the repo or docs):
+  - deployer/owner: `GDVXH3JXAGDYCF2Z2WLNUPMHFTCOTY6TVDVH4DZIRDAQUQKJETWT7HE5`
+  - operator: `GC6XINRU3QBB7YDYF3KHUSAFMDCRQEPAEFMMX57FAONI3SKLB6JIXXLY`
+  - customer: `GC4OTG2XOZPYHENSMXXSHU5A625S4KVA5LXVDHIOK53TGTZY2IBNTH4V`
+- Lease 1: price `5_000_000` raw/day (0.50 USDC), total days `14`, start count `0`. Created by the operator in tx `1143aed6dc6b9d07ce6aa2a2ffc05d5314368160152a62035f58f7888b80fdb6`.
+- USDC source: DEX swap from Friendbot XLM (see S3 progress in §5). The customer held `20.0000000` USDC before `pay`.
 
-**Pass criteria:** tx hash and balance deltas in this file, contract balance 0, `paid_days == 7`, TTL note.
+### 4.3 Pay transaction and proof
 
-**Fallback:** fix auth assembly in the SDK; do not change the contract design. If the SAC path fails entirely, stop and ask.
+- Flow: build `pay(customer, lease_id = 1, days = 7)` with `@stellar/stellar-sdk 17.4.0`; `simulateTransaction`; `rpc.assembleTransaction`; sign with the customer key; `sendTransaction`; poll `getTransaction`.
+- **Tx hash:** `af941315dec368f9ae00f198e80d883cb1e207c21aacc742b4f2205b450b61bc`
+- **Stellar Expert:** https://stellar.expert/explorer/testnet/tx/af941315dec368f9ae00f198e80d883cb1e207c21aacc742b4f2205b450b61bc (HTTP 200 checked)
+- **Ledger:** `6388817`, closed `2026-12-22T19:29:02Z`; Horizon reports `successful: true`, `operation_count: 1`, `fee_charged: 24631` stroops (max fee `31606`).
+- **Return value:** `35_000_000` raw = 3.50 USDC.
+- **USDC balance change:**
 
-## 5. S3 plan — testnet USDC source recipe — NOT STARTED
+| Account | USDC before | USDC after | Delta |
+|---|---|---|---|
+| Customer | `20.0000000` | `16.5000000` | `-3.5000000` (`-35_000_000` raw) |
+| Operator | `0.0000000` | `3.5000000` | `+3.5000000` (`+35_000_000` raw) |
+| Contract | `0` raw | `0` raw | `0` |
+
+- Customer XLM: `9990.5750029` → `9990.5725398` (`-0.0024631` XLM = `-24_631` stroops fee). Operator XLM: `9992.4008283` → `9992.4008283`.
+- **Lease state:** `paid_days` `0` → `7`; `total_days` `14`; `price_per_day7` `5000000`; operator and customer unchanged.
+- **Contract USDC balance:** `usdc_balance()` returned `0` before and `0` after. The contract never held funds.
+- The scratch contract does not emit `payment_recorded`; event tests belong to the Step 2 `mwanga-lease` contract.
+
+### 4.4 Nested token auth finding
+
+- Simulation returned one auth entry with `sorobanCredentialsSourceAccount`. Its root invocation was contract `pay`, with a sub-invocation to the USDC SAC `CBIELTK...` calling `transfer(customer, operator, 35000000)`. No separate auth-entry signature was needed because the customer is the transaction source; signing the envelope with the customer key authorized both `customer.require_auth()` and the nested SAC `transfer`.
+- `rpc.assembleTransaction(tx, sim)` attached the footprint, `sorobanData` and resource fee (`minResourceFee 31506` stroops; assembled max fee `31606`; actual `fee_charged 24631`).
+- Step 3 SDK note: the customer wallet flow can use the customer as transaction source and only sign the envelope. If a relayer or a different fee source is ever used, the auth entry becomes address credentials and needs the customer's auth-entry signature (`authorizeEntry` / `signAuthEntry`); do not assume source-account auth then.
+
+### 4.5 TTL result
+
+- Testnet ledger close time is about **5 seconds** (Horizon ledgers `6388639`–`6388643` closed at 5-second intervals; RPC `closeTime` agrees).
+- 30 days at 5 s per ledger = `30 * 24 * 60 * 60 / 5` = **518,400 ledgers**.
+- The scratch contract used `extend_ttl(key, 518_400, 518_400)` for `DataKey::Lease(id)` and for the contract instance on create and pay.
+- Lease entry TTL read with RPC `getContractData` using key `ScVal::Vec([Symbol("Lease"), U64(1)])`, durability persistent:
+
+| Point | lastModified ledger | liveUntil ledger | TTL at latest ledger | Note |
+|---|---|---|---|---|
+| Before pay (after create) | `6388757` | `6907157` | `518,343` (latest `6388814`) | `6388757 + 518400 = 6907157` |
+| After pay | `6388817` | `6907217` | `518,394` (latest `6388823`) | `6388817 + 518400 = 6907217` |
+
+- The pay write moved `liveUntilLedgerSeq` forward by 60 ledgers, from `6907157` to `6907217`, matching the write ledger difference `6388817 - 6388757 = 60`.
+- **Rule for the real contract:** `extend_ttl(key, threshold, extend_to)` extends only when the current TTL is **below** `threshold`. Setting `threshold = extend_to = 518_400` makes every write bump back to 30 days. A lower threshold (for example `100_000`) would not refresh the TTL on a write while the TTL is above the threshold. Apply the same to the instance TTL on every write.
+- Note: `env.storage().persistent().get_ttl()` exists only behind `testutils` in `soroban-sdk 30.0.0`; scripts should read TTL with RPC `getContractData` (`liveUntilLedgerSeq - latestLedger`).
+
+### 4.6 Decision
+
+- **GO** for S2. Real testnet USDC SAC payment works with nested token auth, and the contract holds no funds.
+- No stop-and-ask event for S2.
+- Use the customer as transaction source for the browser pay flow. Fix SDK auth assembly if the flow changes; do not change the contract design.
+
+## 5. S3 plan — testnet USDC source recipe — IN PROGRESS
 
 **Question:** How do we get testnet USDC for the demo customer and operator repeatably?
 
@@ -119,6 +171,17 @@ The local Node `v22.22.1` build reports `process.features.typescript = false`. T
 **Pass criteria:** a repeatable recipe is written in this file and the asset decision is recorded, or the fallback is recorded.
 
 **Fallback:** `TMUSDC` team test dollar via `deploy --test-dollar`, clearly labelled (`isTestDollar: true`), fixed at deploy. Never call it USDC.
+
+### S3 progress (2026-12-22) — DEX swap used for S2
+
+- The Circle faucet was not automated (web form with reCAPTCHA). Circle faucet testing and the 50 USDC top-up recipe are still part of S3.
+- The DEX swap recipe worked once on testnet:
+  1. Fund new accounts with Friendbot (10,000 XLM each).
+  2. Add a USDC trustline to `USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` for the operator (tx `e3af241afcb701b635c7d52c50deb1c0ff5692da6dbee7014a6e299f6eec0762`) and the customer (tx `48a97e7fdc5a73edd0f65fd2c79f758a9b0f3f3fa6f8767bb763ed5009fcf6cb`).
+  3. Customer path payment strict receive: send XLM (native), sendMax `2000` XLM, destination operator, destination asset USDC, destination amount `20`, path `[]`. Tx `a2613464d1a4ceb4f1d7032e721dc75628ead9ca1df8430f216bcefca3527d49`. The customer spent about 9.405 XLM on the swap (plus 0.02 XLM in trustline and swap fees).
+  4. Operator sent `20` USDC to the customer: tx `0c04d43e2f989c334a30194cfb6f9873ef709f34e75af1288e36ddfcd9499612`.
+  5. Result: customer `20.0000000` USDC, operator `0` USDC; the S2 `pay` then moved `3.5000000` USDC to the operator.
+- Asset decision so far: the primary testnet USDC SAC works on testnet; `TMUSDC` was not used. S3 still needs a repeatable top-up to the 50 USDC target and a check of DEX depth/limits.
 
 ## 6. S4 plan — hosting check — NOT STARTED
 
@@ -143,12 +206,14 @@ The local Node `v22.22.1` build reports `process.features.typescript = false`. T
 | Exact `generateStartingCode` output (number or string) and padding | **Answered in S1.** It returns a **number** (`573664003` for the fixture key). Pad to 9 digits with `String(code).padStart(9, "0")` in the device row and UI. |
 | Does the `Meter` waiting period matter for the demo? | **Answered in S1.** Default is enabled: 1 minute base, doubles per invalid token, caps at 512 minutes. It is in memory only. While locked, `enterToken` returns `{ value: null, count: null, type: null }`. A valid token resets the lock. Keep it on for the simulator and state honestly that the lock resets on restart. |
 | Exact Stellar CLI commands for `deploy --test-dollar` | Pending S3. |
-| Whether `stellar contract verify` supports the deployed WASM | Pending S2 / Step 5. |
-| Testnet transaction time for 6 txs (hosted demo target) | Pending S2 / S4. |
+| Whether `stellar contract verify` supports the deployed WASM | Pending Step 5. |
+| Testnet ledger close time and TTL | **Answered in S2.** About 5 s per ledger; 30 days = `518,400` ledgers; `threshold = extend_to` bumps on every write. See §4.5. |
+| Testnet transaction time for 6 txs (hosted demo target) | **Partly answered in S2.** One Soroban `pay` confirmed in one ledger (5 s close). Six sequential txs should fit inside 60 s, but the full 6-tx demo run is measured in S4. |
 
 ## 8. Notes and gaps
 
-- **Stellar CLI version:** this machine has `28.1.0`; the pinned version is `30.0.1`. Upgrade before S2 and Step 2. This is a system install and needs the human's awareness/approval.
+- **Stellar CLI version:** upgraded from `28.1.0` to pinned `30.0.1` on 2026-12-22 (official tarball, SHA-256 verified against the GitHub release digest). `stellar contract build` and `deploy` work with `wasm32v1-none`.
+- **S2 scratch contract:** `CAVFW7...` is a minimal S2 spike contract, not `mwanga-lease`. It has no events, no token logic, and lease id is fixed to 1. The real contract is built in Step 2; use `threshold = extend_to` for TTL bumps and the customer as transaction source for `pay`.
 - **Node 24:** not tested (`nvm install 24` timed out). Node `22.22.1` is pinned; Node `26.13.0` was used for the library's native TS tests.
 - **Token type constants differ by language:** Node exports `TOKEN_TYPE_SET_TIME = 1`, `TOKEN_TYPE_ADD_TIME = 2`; the Python enum is `ADD_TIME = 1`, `SET_TIME = 2`, `DISABLE_PAYG = 3`, `COUNTER_SYNC = 4`. The token bytes and counts interoperate. The TS wrapper must always use `constants.*`, never hardcode 1 or 2.
 - **998 decoding differs by library surface:** Node `Meter` returns `{ value: 998, type: SET_TIME }`; Python returns `value = None`, `type = DISABLE_PAYG`. The token and count are identical. The contract records `TokenKind::Ownership` with value `998`.
@@ -160,6 +225,6 @@ The local Node `v22.22.1` build reports `process.features.typescript = false`. T
 | Gate | Status |
 |---|---|
 | S1 proven (80 vectors, scenario, parity/count, 998, Python cross-check) | **PASS** — see `docs/interop.md` |
-| S2 proven (tx hash + USDC moved + contract balance 0) | **NOT STARTED** |
-| Asset decision recorded | **NOT STARTED** (primary: testnet USDC SAC `CBIELTK6...`) |
+| S2 proven (tx hash + USDC moved + contract balance 0) | **PASS** — tx `af941315...b61bc`, see §4 |
+| Asset decision recorded | **Primary testnet USDC SAC proven in S2**; S3 still to finalize repeatable 50 USDC top-up recipe. `TMUSDC` not used. |
 | Stop-and-ask event | None so far |
