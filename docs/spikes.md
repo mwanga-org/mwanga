@@ -1,6 +1,6 @@
 # Mwanga — Spike Plan and Results
 
-**Status:** Step 0 complete. S1 and S2 complete: **GO**. S3 in progress (DEX swap recipe worked for S2). S4 not started.
+**Status:** Step 0 complete. S1, S2 and S3 complete: **GO**. S4 pending a hosting target.
 **Date:** 2026-12-22 (UTC)
 **Deadline:** 2026-12-29, 20:00 UTC
 **Repo:** https://github.com/mwanga-org/mwanga
@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|---|
 | S1 | Does `openpayg-token-node` 1.0.0 work on the pinned Node? What are the exact count and parity rules? | In a scratch dir, install `openpayg-token-node@1.0.0`. Run its 80 official vectors and lifecycle tests. Generate days and 998 tokens with `Server`; decode with `Meter`; record counts from start 0. Cross-check 3 tokens with `openpaygo` (Python). | 80/80 vectors pass; lifecycle scenario passes; parity and +1/+2 count rules confirmed; 998 disables PAYGo; Python cross-check matches. | OpenPAYGO-python or OpenPAYGO-js as the token oracle. If tokens still do not interoperate, stop and ask. | 2 h | **GO** (2026-12-22) |
 | S2 | Does `pay(customer, lease_id, days)` work on testnet with the real testnet USDC SAC (nested token auth)? | Deploy a minimal `pay`-only contract (or the Step 2 contract if ready) with the USDC SAC fixed at deploy. Build `pay` with the customer key: simulate, assemble auth, sign, send. Check USDC moved customer → operator and the contract balance is 0. Record TTL behavior. | Tx hash on testnet; USDC balance delta matches `price_per_day7 × days`; contract USDC balance 0; lease `paid_days` updated; TTL note recorded here. | Fix auth assembly in the SDK. Do not change the contract design. If the SAC path fails entirely, stop and ask. | 2 h | **GO** (2026-12-22) |
-| S3 | How do we get testnet USDC for the demo customer and operator repeatably? | Try the Circle testnet USDC faucet, a DEX swap from Friendbot XLM, or a transfer from a known holder. Record exact steps and limits. | Repeatable recipe for the demo customer (target 50 USDC, warn below 14) and the operator, or a recorded `TMUSDC` decision. Asset decision recorded here. | `TMUSDC` team test dollar via `deploy --test-dollar`: clearly labelled everywhere, `isTestDollar: true`; contract takes the asset at deploy. | 2 h | In progress (DEX swap worked for S2) |
+| S3 | How do we get testnet USDC for the demo customer and operator repeatably? | Try the Circle testnet USDC faucet, a DEX swap from Friendbot XLM, or a transfer from a known holder. Record exact steps and limits. | Repeatable recipe for the demo customer (target 50 USDC, warn below 14) and the operator, or a recorded `TMUSDC` decision. Asset decision recorded here. | `TMUSDC` team test dollar via `deploy --test-dollar`: clearly labelled everywhere, `isTestDollar: true`; contract takes the asset at deploy. | 2 h | **GO** (2026-12-22) |
 | S4 | Can the one-button demo run on the host inside the time limit? | Deploy a stub app to the chosen host (one Node process + persistent disk). Measure a 6-tx run. Test SQLite writes on the persistent disk. | Hosted URL needs no wallet; one run completes inside the target; SQLite writes survive a restart; clear `low_funds` path. | Local demo + 90 s video; keep `/demo` locally. | 1 h | Not started |
 
 **Gate (end of day 1):** S1 and S2 proven. Token strings, counts and a tx hash are in this file. The asset decision is recorded. If S1 or S2 fails, stop and ask the human.
@@ -107,7 +107,7 @@ S2 passed. A real testnet `pay(customer, lease_id, days)` moved testnet USDC fro
   - operator: `GC6XINRU3QBB7YDYF3KHUSAFMDCRQEPAEFMMX57FAONI3SKLB6JIXXLY`
   - customer: `GC4OTG2XOZPYHENSMXXSHU5A625S4KVA5LXVDHIOK53TGTZY2IBNTH4V`
 - Lease 1: price `5_000_000` raw/day (0.50 USDC), total days `14`, start count `0`. Created by the operator in tx `1143aed6dc6b9d07ce6aa2a2ffc05d5314368160152a62035f58f7888b80fdb6`.
-- USDC source: DEX swap from Friendbot XLM (see S3 progress in §5). The customer held `20.0000000` USDC before `pay`.
+- USDC source: DEX swap from Friendbot XLM (see S3 result in §5). The customer held `20.0000000` USDC before `pay`.
 
 ### 4.3 Pay transaction and proof
 
@@ -157,35 +157,48 @@ S2 passed. A real testnet `pay(customer, lease_id, days)` moved testnet USDC fro
 - No stop-and-ask event for S2.
 - Use the customer as transaction source for the browser pay flow. Fix SDK auth assembly if the flow changes; do not change the contract design.
 
-## 5. S3 plan — testnet USDC source recipe — IN PROGRESS
+## 5. S3 result — testnet USDC source recipe (2026-12-22) — GO
 
-**Question:** How do we get testnet USDC for the demo customer and operator repeatably?
+S3 passed. The DEX swap recipe gave two fresh testnet accounts `50.0000000` USDC each, with no Circle faucet and no `TMUSDC`.
 
-**Steps:**
+### 5.1 Repeatable 50 USDC top-up recipe
 
-1. Try the Circle testnet USDC faucet. Record the exact URL, steps and limits.
-2. Try a DEX swap from Friendbot XLM. Record the exact steps, slippage and amounts.
-3. Try a transfer from a known holder, if available. Record the steps.
-4. Keep the demo customer at target 50 USDC; warn when below 14 USDC; one demo run spends 7.00 USDC. The operator receives the payment, so `fund` can recycle USDC from the operator.
+1. Create the customer account and a helper account (the app's operator account can be the helper). Fund each with Friendbot: `GET https://friendbot.stellar.org/?addr=<G...>` (10,000 XLM on testnet).
+2. Add a USDC trustline to `USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` on both accounts with `Operation.changeTrust`.
+3. Ask Horizon for the quote: `GET https://horizon-testnet.stellar.org/paths?source_account=<customer>&destination_asset_type=credit_alphanum4&destination_asset_code=USDC&destination_asset_issuer=GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5&destination_amount=50`. At test time the direct path quoted `23.5670413` XLM then `23.5670659` XLM.
+4. Customer `Operation.pathPaymentStrictReceive`: send `XLM` (native), `sendMax` `50` XLM, destination helper, `destAsset` USDC, `destAmount` `50`, `path` `[]`. The `50` XLM max gives about 2x headroom over the quote.
+5. Helper `Operation.payment`: send `50` USDC to the customer.
+6. Verify the customer USDC balance is `50.0000000`. The helper returns to `0` USDC and can be reused for the next top-up.
 
-**Pass criteria:** a repeatable recipe is written in this file and the asset decision is recorded, or the fallback is recorded.
+- Circle faucet (`https://faucet.circle.com`) is a manual web form. It was not automated and is not required by the recipe.
+- Testnet DEX liquidity can change or reset. Query `/paths` before each top-up, keep `sendMax` headroom, and retry after a testnet reset.
+- For the demo float: target `50` USDC, warn below `14` USDC, one hosted run costs `7.00` USDC. The operator receives payments, so the `fund` script can recycle USDC from the operator to the demo customer with a classic USDC payment when the operator has enough. Otherwise run the swap recipe.
 
-**Fallback:** `TMUSDC` team test dollar via `deploy --test-dollar`, clearly labelled (`isTestDollar: true`), fixed at deploy. Never call it USDC.
+### 5.2 Repeatability proof (two fresh accounts, same recipe)
 
-### S3 progress (2026-12-22) — DEX swap used for S2
+| Run | Customer | Quote XLM for 50 USDC | Swap tx | Transfer tx | Customer XLM after | Customer USDC after |
+|---|---|---|---|---|---|---|
+| 1 | `GB34SQJILWLLOZ5NTYRICLOSQLSNXUIH4BQOEUX6BATL4DXQHGYORSBX` | `23.5670413` | `3816b7ca38407297d5401d957bd7e6bde7ed7b6c448e9ab78e244de12e9619ce` | `e948b4d8ea57437205f3645c28940a73a9d8881c564312f2f994ca765eec5adb` | `9976.4329387` | `50.0000000` |
+| 2 | `GA3YF2VRDVGL62BLTYW6OOWZRPAN4MAQOC3TXS3OGXUZ4SPWJDMJV5OO` | `23.5670659` | `23c1392c72d042572431f951cdcfaac596eea420e296fd4fbae01c0efc52b42b` | `55ac29e29e6661100cc60ad8b048ef25c92b5534392ef3728a514a4270159e20` | `9976.4329141` | `50.0000000` |
 
-- The Circle faucet was not automated (web form with reCAPTCHA). Circle faucet testing and the 50 USDC top-up recipe are still part of S3.
-- The DEX swap recipe worked once on testnet:
-  1. Fund new accounts with Friendbot (10,000 XLM each).
-  2. Add a USDC trustline to `USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` for the operator (tx `e3af241afcb701b635c7d52c50deb1c0ff5692da6dbee7014a6e299f6eec0762`) and the customer (tx `48a97e7fdc5a73edd0f65fd2c79f758a9b0f3f3fa6f8767bb763ed5009fcf6cb`).
-  3. Customer path payment strict receive: send XLM (native), sendMax `2000` XLM, destination operator, destination asset USDC, destination amount `20`, path `[]`. Tx `a2613464d1a4ceb4f1d7032e721dc75628ead9ca1df8430f216bcefca3527d49`. The customer spent about 9.405 XLM on the swap (plus 0.02 XLM in trustline and swap fees).
-  4. Operator sent `20` USDC to the customer: tx `0c04d43e2f989c334a30194cfb6f9873ef709f34e75af1288e36ddfcd9499612`.
-  5. Result: customer `20.0000000` USDC, operator `0` USDC; the S2 `pay` then moved `3.5000000` USDC to the operator.
-- Asset decision so far: the primary testnet USDC SAC works on testnet; `TMUSDC` was not used. S3 still needs a repeatable top-up to the 50 USDC target and a check of DEX depth/limits.
+- Each customer started with `9999.9999900` XLM after its trustline, and spent `23.5670513` XLM (run 1) or `23.5670759` XLM (run 2) including the `0.01` XLM swap fee. The swap amount itself matched the quote.
+- Helper trustline tx: `d75a8c6aef3f65c549ca53bee4e10954070059907c410eb5787a362b790f80e1`; customer trustlines: `bdb9289c8fe4b768ee08c6d9defd9147e13e99328f18658b614b5f35e122603c` and `2d3293714777c8a1843de66e387217ad378b29229ce514b5033ca8214c28b001`.
+- Helper final balance: `0.0000000` USDC, `9999.9999700` XLM (only the two transfer fees).
+- DEX book at test time: about `3,276` USDC on the sell-XLM side and `46,545` USDC on the buy-XLM side. The `50` USDC order is small against this depth.
+- S2 also proved the reverse recycling path: operator → customer `20` USDC payment (`0c04d43e...`) and the contract `pay` then moved `3.50` USDC back to the operator.
 
-## 6. S4 plan — hosting check — NOT STARTED
+### 5.3 Asset decision
+
+- **Primary and chosen asset: Stellar testnet USDC SAC** `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` (7 dp, code `USDC`, issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`, label `Testnet USDC`, `isTestDollar: false`).
+- No `TMUSDC` fallback is needed. `deploy --test-dollar` stays documented only as a fallback.
+
+**Fallback (not used):** `TMUSDC` team test dollar via `deploy --test-dollar`, clearly labelled (`isTestDollar: true`), fixed at deploy. Never call it USDC.
+
+## 6. S4 plan — hosting check — PENDING HOSTING TARGET
 
 **Question:** Can the one-button demo run on the host inside the time limit?
+
+**Blocker (2026-12-22):** no hosting account, deployment CLI or token is available on this machine. S4 needs a target (Railway, Fly.io, Render or a small VPS) before deploy.
 
 **Steps:**
 
@@ -205,7 +218,7 @@ S2 passed. A real testnet `pay(customer, lease_id, days)` moved testnet USDC fro
 | Exact format of `sample_tokens.json`, and whether the npm package ships the vectors | **Answered in S1.** It is a JSON array of 80 objects with fields `serial_number`, `starting_code`, `key`, `count`, `token_type`, `value_raw`, `restricted_digit_set`, `extended_token`, `new_count`, `token`. 40 extended and 40 restricted. The npm package ships only `dist/` and `README.md`, so the corpus is vendored from the upstream repo at commit `f3e8b314...` (SHA-256 `287415d1...`). |
 | Exact `generateStartingCode` output (number or string) and padding | **Answered in S1.** It returns a **number** (`573664003` for the fixture key). Pad to 9 digits with `String(code).padStart(9, "0")` in the device row and UI. |
 | Does the `Meter` waiting period matter for the demo? | **Answered in S1.** Default is enabled: 1 minute base, doubles per invalid token, caps at 512 minutes. It is in memory only. While locked, `enterToken` returns `{ value: null, count: null, type: null }`. A valid token resets the lock. Keep it on for the simulator and state honestly that the lock resets on restart. |
-| Exact Stellar CLI commands for `deploy --test-dollar` | Pending S3. |
+| Exact Stellar CLI commands for `deploy --test-dollar` | Not needed: S3 chose primary testnet USDC. Keep only as fallback. |
 | Whether `stellar contract verify` supports the deployed WASM | Pending Step 5. |
 | Testnet ledger close time and TTL | **Answered in S2.** About 5 s per ledger; 30 days = `518,400` ledgers; `threshold = extend_to` bumps on every write. See §4.5. |
 | Testnet transaction time for 6 txs (hosted demo target) | **Partly answered in S2.** One Soroban `pay` confirmed in one ledger (5 s close). Six sequential txs should fit inside 60 s, but the full 6-tx demo run is measured in S4. |
@@ -218,6 +231,7 @@ S2 passed. A real testnet `pay(customer, lease_id, days)` moved testnet USDC fro
 - **Token type constants differ by language:** Node exports `TOKEN_TYPE_SET_TIME = 1`, `TOKEN_TYPE_ADD_TIME = 2`; the Python enum is `ADD_TIME = 1`, `SET_TIME = 2`, `DISABLE_PAYG = 3`, `COUNTER_SYNC = 4`. The token bytes and counts interoperate. The TS wrapper must always use `constants.*`, never hardcode 1 or 2.
 - **998 decoding differs by library surface:** Node `Meter` returns `{ value: 998, type: SET_TIME }`; Python returns `value = None`, `type = DISABLE_PAYG`. The token and count are identical. The contract records `TokenKind::Ownership` with value `998`.
 - **`usedCounts` detail:** after a Set Time token, the library stores a wide range of used counts, including negative numbers. `simulatorView` may show this list as-is or show a clearer summary; decide in Step 3 and document it.
+- **S3 DEX liquidity:** testnet DEX offers can change or reset. `fund` must quote `/paths` and use `sendMax` headroom; Circle faucet is a manual fallback only. S3 scratch keys were removed after recording results.
 - **Testnet reset:** if testnet resets, rerun S2/S3 proofs and refresh `docs/evidence.md` and `deployments/testnet.json`.
 
 ## 9. Gate status
@@ -226,5 +240,5 @@ S2 passed. A real testnet `pay(customer, lease_id, days)` moved testnet USDC fro
 |---|---|
 | S1 proven (80 vectors, scenario, parity/count, 998, Python cross-check) | **PASS** — see `docs/interop.md` |
 | S2 proven (tx hash + USDC moved + contract balance 0) | **PASS** — tx `af941315...b61bc`, see §4 |
-| Asset decision recorded | **Primary testnet USDC SAC proven in S2**; S3 still to finalize repeatable 50 USDC top-up recipe. `TMUSDC` not used. |
+| S3 proven (repeatable 50 USDC recipe) and asset decision recorded | **PASS** — two fresh accounts got `50.0000000` USDC each via the DEX swap recipe; chosen asset is testnet USDC SAC `CBIELTK6...`; `TMUSDC` not used. See §5. |
 | Stop-and-ask event | None so far |
