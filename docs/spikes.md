@@ -1,6 +1,6 @@
 # Mwanga — Spike Plan and Results
 
-**Status:** Step 0 complete. S1, S2 and S3 complete: **GO**. S4 pending a hosting target.
+**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 is a hosting-stub pass on Railway).
 **Date:** 2026-12-22 (UTC)
 **Deadline:** 2026-12-29, 20:00 UTC
 **Repo:** https://github.com/mwanga-org/mwanga
@@ -24,7 +24,7 @@
 | S1 | Does `openpayg-token-node` 1.0.0 work on the pinned Node? What are the exact count and parity rules? | In a scratch dir, install `openpayg-token-node@1.0.0`. Run its 80 official vectors and lifecycle tests. Generate days and 998 tokens with `Server`; decode with `Meter`; record counts from start 0. Cross-check 3 tokens with `openpaygo` (Python). | 80/80 vectors pass; lifecycle scenario passes; parity and +1/+2 count rules confirmed; 998 disables PAYGo; Python cross-check matches. | OpenPAYGO-python or OpenPAYGO-js as the token oracle. If tokens still do not interoperate, stop and ask. | 2 h | **GO** (2026-12-22) |
 | S2 | Does `pay(customer, lease_id, days)` work on testnet with the real testnet USDC SAC (nested token auth)? | Deploy a minimal `pay`-only contract (or the Step 2 contract if ready) with the USDC SAC fixed at deploy. Build `pay` with the customer key: simulate, assemble auth, sign, send. Check USDC moved customer → operator and the contract balance is 0. Record TTL behavior. | Tx hash on testnet; USDC balance delta matches `price_per_day7 × days`; contract USDC balance 0; lease `paid_days` updated; TTL note recorded here. | Fix auth assembly in the SDK. Do not change the contract design. If the SAC path fails entirely, stop and ask. | 2 h | **GO** (2026-12-22) |
 | S3 | How do we get testnet USDC for the demo customer and operator repeatably? | Try the Circle testnet USDC faucet, a DEX swap from Friendbot XLM, or a transfer from a known holder. Record exact steps and limits. | Repeatable recipe for the demo customer (target 50 USDC, warn below 14) and the operator, or a recorded `TMUSDC` decision. Asset decision recorded here. | `TMUSDC` team test dollar via `deploy --test-dollar`: clearly labelled everywhere, `isTestDollar: true`; contract takes the asset at deploy. | 2 h | **GO** (2026-12-22) |
-| S4 | Can the one-button demo run on the host inside the time limit? | Deploy a stub app to the chosen host (one Node process + persistent disk). Measure a 6-tx run. Test SQLite writes on the persistent disk. | Hosted URL needs no wallet; one run completes inside the target; SQLite writes survive a restart; clear `low_funds` path. | Local demo + 90 s video; keep `/demo` locally. | 1 h | Not started |
+| S4 | Can the one-button demo run on the host inside the time limit? | Deploy a stub app to the chosen host (one Node process + persistent disk). Measure a 6-tx run. Test SQLite writes on the persistent disk. | Hosted URL needs no wallet; one run completes inside the target; SQLite writes survive a restart; clear `low_funds` path. | Local demo + 90 s video; keep `/demo` locally. | 1 h | **GO** — hosting stub pass (2026-12-22) |
 
 **Gate (end of day 1):** S1 and S2 proven. Token strings, counts and a tx hash are in this file. The asset decision is recorded. If S1 or S2 fails, stop and ask the human.
 
@@ -194,22 +194,62 @@ S3 passed. The DEX swap recipe gave two fresh testnet accounts `50.0000000` USDC
 
 **Fallback (not used):** `TMUSDC` team test dollar via `deploy --test-dollar`, clearly labelled (`isTestDollar: true`), fixed at deploy. Never call it USDC.
 
-## 6. S4 plan — hosting check — PENDING HOSTING TARGET
+## 6. S4 result — hosting check on Railway (2026-12-22) — GO
 
-**Question:** Can the one-button demo run on the host inside the time limit?
+S4 passed on Railway with a stub app. The hosted page ran 6 sequential testnet USDC transactions with no wallet in 27.6 s server time (31.2–35.7 s total HTTP), SQLite data survived a service restart and a redeploy, and the `low_funds`, `cooldown` and `busy` responses worked.
 
-**Blocker (2026-12-22):** no hosting account, deployment CLI or token is available on this machine. S4 needs a target (Railway, Fly.io, Render or a small VPS) before deploy.
+### 6.1 Target and stub
 
-**Steps:**
+| Item | Value |
+|---|---|
+| Host | Railway (trial plan), project `mwanga-s4`, service `web` |
+| Public URL | `https://web-production-3ea42785.up.railway.app` |
+| CLI | Railway CLI `5.91.2`; logged in by device code as WAGMI |
+| Runtime | Node `v22.22.1` (one process); no build step |
+| Volume | `500 MB` mounted at `/data`; SQLite at `/data/s4.sqlite` |
+| Stub | Node `http` + `node:sqlite` (experimental warning only) + `@stellar/stellar-sdk 17.4.0` |
+| Env (names only) | `HOSTED_DEMO=1`, `DATA_DIR=/data`, `HOST=0.0.0.0`, `PUBLIC_URL`, `DEMO_CUSTOMER_SECRET`, `OPERATOR_SECRET` |
+| `DEPLOY_SECRET` | Not set; `/api/health` reports `deploy_secret_present: false` |
+| Deployment IDs | first `fd144329-e402-4574-9971-e9044dc29e54`; lock-fix `89ccf29b-6ca4-47fe-9e16-57fda6e87533` (both `SUCCESS`) |
 
-1. Deploy a stub app to the chosen host: one Node process with a persistent disk. Do not use a serverless host with an ephemeral filesystem.
-2. Check that SQLite writes on the persistent disk survive a restart.
-3. Measure one 6-tx demo run (create, pay, issue, enter, pay, issue, enter, 998, enter).
-4. Check `HOSTED_DEMO=1` and that `DEPLOY_SECRET` is not on the host.
+The S4 stub is a hosting check, not the full Mwanga app. It serves an HTML page with one button; `POST /api/run` does 6 sequential classic testnet USDC payments of `0.10` USDC between the stub customer and operator (net USDC change 0), writes 3 local simulator rows, and records the run in SQLite. It enforces `low_funds` below 7.00 USDC, one run at a time (`busy`), a 30 s cooldown, and 20 runs/day. S2 already proved the Soroban `pay` path; Step 6 `e2e` will measure the real 6-Soroban-tx demo run. Daily-cap code exists but was not exercised. The S4 fallback was not used.
 
-**Pass criteria:** hosted URL runs the demo with no wallet inside the time limit; SQLite persists; low-funds and rate-limit messages work.
+Stub accounts (public keys only; secrets are Railway variables, not in the repo):
+- customer `GCD3IPTHFYHWTBF6PBDUTSTQMMHSCCRULOASW7KY5NKXW7XF6SQE552W` (trustline tx `be3d29c27616f3771b65b72f9352655c12c334d2e33944c3579a4951cb230766`)
+- operator `GATDNKI3WWJOSTIWOOAYDTY63YX4SAS4IM3LNRTDQTEPLK3KLJW2WA7C` (trustline tx `ee8646c885ff013b534d2d5ab22f8226973ef6d216322dcd891c2e377211ab85`)
+- 50 USDC top-up on 2026-12-22 using the §5 recipe: swap tx `0bed1a7dc6f3f3771fcfb03a3008d6bc37e352d27bafc12a981c5c81d11f6e20`, operator→customer tx `044157697d28139f0e45ebe15771a89d3159a0c43835a4c0cccf86a4e5cb3c65`; quote `23.5674085` XLM; customer USDC `50.0000000`.
 
-**Fallback:** local demo + 90 s video; keep `/demo` locally.
+### 6.2 Checks and results
+
+| Check | Result |
+|---|---|
+| Hosted page, no wallet | `GET /` HTTP 200, title `Mwanga S4 hosting stub`; `POST /api/run` HTTP 200 with JSON tx hashes |
+| `HOSTED_DEMO=1` | `/api/health` → `hosted_demo: true`; `/api/run` enabled |
+| `DEPLOY_SECRET` absent | `/api/health` → `deploy_secret_present: false`; variable names checked, no `DEPLOY_SECRET` |
+| Persistent disk | `/api/health` → `data_dir: "/data"`, `db_file: "/data/s4.sqlite"`, `db_exists: true`; deploy log: `Mounting volume on: ...` |
+| `low_funds` | Before top-up, `POST /api/run` → HTTP 503 `{"error":"low_funds","message":"demo paused: low test funds","customer_usdc":"0.0000000","required_usdc":"7.00"}` |
+| 6-tx run 1 | HTTP 200; `duration_ms: 27580`; total HTTP `31.21 s`; 6 tx hashes, 3 sim entries; first tx `3247c294ba816dfa492ccaa1e477b9399a09c822fc1362302e8ee6b18cc39c4c`, last `edf7d0766f9f415da87b664d7daf36a17821f41fe1ed6fad310eb2b8eab5198d` (both Stellar Expert HTTP 200) |
+| 6-tx run 4 (after lock fix) | HTTP 200; `duration_ms: 27623`; total HTTP `35.75 s`; 6 tx hashes, 3 sim entries; first tx `d774139d24c3ed693b9b6b79ac66abf65a6e7fe844e7309e0d2744645bd6355a`, last `0f31c9be5965f0f0f90bbb7af22eda56929ced8def574e885d7e60538a253432` |
+| Cooldown | Immediate retry after run 1 → HTTP 429 `{"error":"cooldown","message":"wait 26s before the next demo run","retry_after_s":26}`, header `retry-after: 26` |
+| One run at a time | Parallel retest after fix: second request → HTTP 409 `{"error":"busy","message":"a demo run is already in progress"}`; first request → HTTP 200 |
+| Time target | Clean runs: 27.6 s server, 31.2–35.7 s total HTTP; inside the 60 s target |
+
+### 6.3 SQLite persistence proof
+
+- Marker written before restart: `s4-persist-2026-12-22` at `2026-12-22T20:05:01.731Z`, boot `d5a4f1a4-b056-46bd-aede-b6b41e53069f`.
+- After `railway service restart --service web --yes`: new boot `00079094-eb55-4ef4-8c57-fe29622a4319`; `first_boot_at` stayed `2026-12-22T20:04:23.034Z`; run 1, 3 sim entries, marker and `last_tx_hash` persisted.
+- After redeploy for the lock fix (`railway up --service web --detach`): new boot `d4603906-f6bb-47d3-8503-9e8ec1abd383`; runs 1–3, marker and `first_boot_at` persisted; run 4 then added with 3 more sim entries (total 12).
+- Customer USDC stayed `50.0000000` after the alternating 0.10 USDC runs; XLM paid only network fees.
+
+### 6.4 Lock race found and fixed
+
+The first stub set `inFlight` after the `await` balance check. In the first parallel test, two requests both passed the check and submitted transactions at the same time; the second request timed out after 30 s and run 3 ended with a Horizon `504 Gateway Timeout` error. The lock is now set before the first `await`. After redeploy, the same parallel test returned `409 busy` for the second request while the first completed in `27,623 ms` (run 4). The failed run 3 row remains in the stub DB as evidence.
+
+### 6.5 Decision
+
+- **GO for S4** on the hosting stub: one Node process with a persistent Railway volume works, SQLite survives restart/redeploy, the 6-tx run fits inside 60 s, and `low_funds`, `cooldown` and `busy` paths work.
+- The stub remains deployed at `https://web-production-3ea42785.up.railway.app` for inspection. Replace it with the real app in Step 4; keep the same volume rule (never ephemeral/serverless SQLite).
+- No fallback to local-only demo is needed.
 
 ## 7. Open questions from `ARCHITECTURE.md` §14.2
 
@@ -221,7 +261,7 @@ S3 passed. The DEX swap recipe gave two fresh testnet accounts `50.0000000` USDC
 | Exact Stellar CLI commands for `deploy --test-dollar` | Not needed: S3 chose primary testnet USDC. Keep only as fallback. |
 | Whether `stellar contract verify` supports the deployed WASM | Pending Step 5. |
 | Testnet ledger close time and TTL | **Answered in S2.** About 5 s per ledger; 30 days = `518,400` ledgers; `threshold = extend_to` bumps on every write. See §4.5. |
-| Testnet transaction time for 6 txs (hosted demo target) | **Partly answered in S2.** One Soroban `pay` confirmed in one ledger (5 s close). Six sequential txs should fit inside 60 s, but the full 6-tx demo run is measured in S4. |
+| Testnet transaction time for 6 txs (hosted demo target) | **Answered in S4 (stub).** Six sequential classic testnet USDC txs on the Railway stub took 27.6 s server time (31.2–35.7 s total HTTP), inside 60 s. S2 proved one Soroban `pay` confirms in one ledger; the full 6-Soroban-tx demo run is measured in Step 6 `e2e`. |
 
 ## 8. Notes and gaps
 
@@ -232,6 +272,7 @@ S3 passed. The DEX swap recipe gave two fresh testnet accounts `50.0000000` USDC
 - **998 decoding differs by library surface:** Node `Meter` returns `{ value: 998, type: SET_TIME }`; Python returns `value = None`, `type = DISABLE_PAYG`. The token and count are identical. The contract records `TokenKind::Ownership` with value `998`.
 - **`usedCounts` detail:** after a Set Time token, the library stores a wide range of used counts, including negative numbers. `simulatorView` may show this list as-is or show a clearer summary; decide in Step 3 and document it.
 - **S3 DEX liquidity:** testnet DEX offers can change or reset. `fund` must quote `/paths` and use `sendMax` headroom; Circle faucet is a manual fallback only. S3 scratch keys were removed after recording results.
+- **S4 host stub:** Railway trial, one Node process with a 500 MB volume at `/data`; Node `22.22.1`; `node:sqlite` is experimental and prints a warning. The volume must be mounted before SQLite writes. Set the single-run lock before any `await`. Stub URL and public keys are in §6; test secrets are Railway variables only.
 - **Testnet reset:** if testnet resets, rerun S2/S3 proofs and refresh `docs/evidence.md` and `deployments/testnet.json`.
 
 ## 9. Gate status
@@ -241,4 +282,6 @@ S3 passed. The DEX swap recipe gave two fresh testnet accounts `50.0000000` USDC
 | S1 proven (80 vectors, scenario, parity/count, 998, Python cross-check) | **PASS** — see `docs/interop.md` |
 | S2 proven (tx hash + USDC moved + contract balance 0) | **PASS** — tx `af941315...b61bc`, see §4 |
 | S3 proven (repeatable 50 USDC recipe) and asset decision recorded | **PASS** — two fresh accounts got `50.0000000` USDC each via the DEX swap recipe; chosen asset is testnet USDC SAC `CBIELTK6...`; `TMUSDC` not used. See §5. |
-| Stop-and-ask event | None so far |
+| S4 proven (hosted stub 6-tx run, persistent SQLite, low funds, rate limits) | **PASS** — Railway stub at `https://web-production-3ea42785.up.railway.app`; 6 txs in 27.6 s server / 31.2–35.7 s HTTP; SQLite survived restart and redeploy; `low_funds` 503, `cooldown` 429, `busy` 409. See §6. |
+| S4 hosting target | Human chose Railway on 2026-12-22 and approved the device-code login. |
+| Stop-and-ask event | S4 was blocked until the human chose Railway; no S1/S2 failure. |
