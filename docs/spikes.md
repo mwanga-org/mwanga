@@ -1,6 +1,6 @@
 # Mwanga — Spike Plan and Results
 
-**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 is a hosting-stub pass on Railway). Step 2 contract deployed and testnet flow recorded in `docs/evidence.md`.
+**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 is a hosting-stub pass on Railway). Step 2 contract deployed and testnet flow recorded in `docs/evidence.md`. Step 3 SDK complete: `verify-tokens`, typecheck and vitest pass, including a read-only check against the deployed contract and Step 2 evidence.
 **Date:** 2026-12-22 (UTC)
 **Deadline:** 2026-12-29, 20:00 UTC
 **Repo:** https://github.com/mwanga-org/mwanga
@@ -286,4 +286,5 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 | S4 proven (hosted stub 6-tx run, persistent SQLite, low funds, rate limits) | **PASS** — Railway stub at `https://web-production-3ea42785.up.railway.app`; 6 txs in 27.6 s server / 31.2–35.7 s HTTP; SQLite survived restart and redeploy; `low_funds` 503, `cooldown` 429, `busy` 409. See §6. |
 | S4 hosting target | Human chose Railway on 2026-12-22 and approved the device-code login. |
 | Step 2 gate (contract complete, `cargo test` green, scripted pay → issue → simulator accept on testnet) | **PASS** — 25 unit tests pass; contract `CCFUX...` deployed; lease 1 flow proof in `docs/evidence.md`. |
+| Step 3 gate (`packages/sdk`, golden fixtures, `verify-tokens`, vitest) | **PASS** — `npm run verify-tokens` passes (80/80 vectors encode + decode, lifecycle scenario, golden fixtures); 20 offline vitest tests pass; live read-only vitest check (`MWANGA_LIVE_TESTNET=1`) matches deployed contract `CCFUX...` and Step 2 evidence; typecheck passes. |
 | Stop-and-ask event | S4 was blocked until the human chose Railway; no S1/S2 failure. |
