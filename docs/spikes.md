@@ -1,6 +1,6 @@
 # Mwanga — Spike Plan and Results
 
-**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 is a hosting-stub pass on Railway).
+**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 is a hosting-stub pass on Railway). Step 2 contract deployed and testnet flow recorded in `docs/evidence.md`.
 **Date:** 2026-12-22 (UTC)
 **Deadline:** 2026-12-29, 20:00 UTC
 **Repo:** https://github.com/mwanga-org/mwanga
@@ -273,6 +273,7 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 - **`usedCounts` detail:** after a Set Time token, the library stores a wide range of used counts, including negative numbers. `simulatorView` may show this list as-is or show a clearer summary; decide in Step 3 and document it.
 - **S3 DEX liquidity:** testnet DEX offers can change or reset. `fund` must quote `/paths` and use `sendMax` headroom; Circle faucet is a manual fallback only. S3 scratch keys were removed after recording results.
 - **S4 host stub:** Railway trial, one Node process with a 500 MB volume at `/data`; Node `22.22.1`; `node:sqlite` is experimental and prints a warning. The volume must be mounted before SQLite writes. Set the single-run lock before any `await`. Stub URL and public keys are in §6; test secrets are Railway variables only.
+- **Step 2 deploy:** the real `mwanga-lease` contract is deployed at `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` (WASM hash `4527bfdc...`, ledger `6392266`). `deployments/testnet.json` records the public addresses; lease 1 scripted pay → issue → simulator evidence is in `docs/evidence.md`.
 - **Testnet reset:** if testnet resets, rerun S2/S3 proofs and refresh `docs/evidence.md` and `deployments/testnet.json`.
 
 ## 9. Gate status
@@ -284,4 +285,5 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 | S3 proven (repeatable 50 USDC recipe) and asset decision recorded | **PASS** — two fresh accounts got `50.0000000` USDC each via the DEX swap recipe; chosen asset is testnet USDC SAC `CBIELTK6...`; `TMUSDC` not used. See §5. |
 | S4 proven (hosted stub 6-tx run, persistent SQLite, low funds, rate limits) | **PASS** — Railway stub at `https://web-production-3ea42785.up.railway.app`; 6 txs in 27.6 s server / 31.2–35.7 s HTTP; SQLite survived restart and redeploy; `low_funds` 503, `cooldown` 429, `busy` 409. See §6. |
 | S4 hosting target | Human chose Railway on 2026-12-22 and approved the device-code login. |
+| Step 2 gate (contract complete, `cargo test` green, scripted pay → issue → simulator accept on testnet) | **PASS** — 25 unit tests pass; contract `CCFUX...` deployed; lease 1 flow proof in `docs/evidence.md`. |
 | Stop-and-ask event | S4 was blocked until the human chose Railway; no S1/S2 failure. |
