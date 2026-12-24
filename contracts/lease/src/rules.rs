@@ -19,11 +19,11 @@ pub const TTL_THRESHOLD: u32 = 518_400;
 pub const TTL_EXTEND_TO: u32 = 518_400;
 
 pub fn is_valid_price(price_per_day7: i128) -> bool {
-    price_per_day7 >= MIN_PRICE_PER_DAY7 && price_per_day7 <= MAX_PRICE_PER_DAY7
+    (MIN_PRICE_PER_DAY7..=MAX_PRICE_PER_DAY7).contains(&price_per_day7)
 }
 
 pub fn is_valid_total_days(total_days: u32) -> bool {
-    total_days >= MIN_TOTAL_DAYS && total_days <= MAX_TOTAL_DAYS
+    (MIN_TOTAL_DAYS..=MAX_TOTAL_DAYS).contains(&total_days)
 }
 
 pub fn is_valid_start_count(start_count: u32) -> bool {
@@ -49,11 +49,11 @@ pub fn is_valid_next_count(last_count: u32, count: u32) -> bool {
 }
 
 pub fn is_valid_days_count(count: u32) -> bool {
-    count % 2 == 0
+    count.is_multiple_of(2)
 }
 
 pub fn is_valid_ownership_count(count: u32) -> bool {
-    count % 2 == 1
+    !count.is_multiple_of(2)
 }
 
 pub fn payment_amount(price_per_day7: i128, days: u32) -> Result<i128, Error> {
