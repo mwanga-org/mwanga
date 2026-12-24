@@ -84,5 +84,5 @@ These rules are enforced by `mwanga-lease` and covered by the 25 contract unit t
 - The simulator waiting period lives in server memory and resets on restart. Days left count from simulator rebuild time; counts, replay rejection and PAYGo state are rebuilt from accepted tokens.
 - Only the Albedo web wallet path was tested in a browser. Browser extension wallets were not tested.
 - `npm run e2e` spends 7.00 testnet USDC from the demo customer per run; `npm run fund` recycles USDC from the operator back to the demo customer to keep the hosted demo float at the 50.00 target.
-- GitHub Actions has not yet been observed running; the same CI commands pass locally. `stellar contract verify` is not supported by the pinned Stellar CLI `30.0.1`, so no source/WASM verification claim is made.
+- GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; only a Node.js 20 deprecation warning for `actions/checkout@v4`). `stellar contract verify` is not supported by the pinned Stellar CLI `30.0.1`, so no source/WASM verification claim is made.
 - No secrets, private keys, `.env` file or device keys are committed. A final scan is recorded in `docs/evidence.md`.

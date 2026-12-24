@@ -393,7 +393,7 @@ Lease #15: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
 - `npm run demo` in the workspace — started production server on `127.0.0.1:3100`; `/`, `/demo`, `/operator` returned HTTP 200; `/api/health` returned `ok: true`, `hostedDemo: true`, `lowFunds: false`, demo customer `50.00` USDC, operator `0.00` USDC.
 - Clean-copy check (`/tmp` copy with no `.env`, no `.next`, no `data`; removed after the check): `npm ci` then `npm run demo` detected the missing build, ran `npm run build`, started on `127.0.0.1:3101`, and served `/` and `/demo` HTTP 200. `/api/health` returned `ok: true`, `hostedDemo: false`, `secrets.operatorConfigured: false`, `secrets.demoCustomerConfigured: false`, `lowFunds: true`, `errors: []`: read-only pages work without keys; one-click demo runs need testnet keys (the hosted demo has them). The launcher printed a note about this.
 - `npm run fund` — PASS after recycling (txs above); recipe fallback path exited 1 with the S3 recipe and no transfer when the operator USDC was short.
-- CI workflow: `.github/workflows/ci.yml` added with contract and SDK/web jobs, no secrets. Equivalent commands passed locally as listed above; a GitHub Actions run has not been observed.
+- CI workflow: `.github/workflows/ci.yml` added with contract and SDK/web jobs, no secrets. Equivalent commands passed locally as listed above; a GitHub Actions run has not been observed at that time (resolved: run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86`; see the 2026-12-24 11:28:58 UTC entry below).
 
 ### Contract verification
 
@@ -404,7 +404,7 @@ Lease #15: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
 - The simulator checks use the official OpenPAYGO `Meter` in software; they are not hardware tests.
 - `fund` implements a test-dollar mint/trustline path for `deployment.asset.isTestDollar` using an issuer secret, but it was not exercised because the project uses primary testnet USDC and no `TMUSDC` deployment exists. The primary USDC path (existing-account balance check, trustline presence check, operator recycle, recipe fallback) was exercised; Friendbot account creation and trustline creation were not needed because the operator and demo customer already existed with trustlines.
 - The clean-copy demo check excluded secrets, so it verified read-only page startup and health; the one-click server-signed run with keys is covered by the hosted demo and Step 4/5 testnet runs, not by that clean copy.
-- CI-equivalent commands pass locally; the GitHub Actions workflow was not run on GitHub in this session.
+- CI-equivalent commands pass locally; the GitHub Actions workflow was not run on GitHub in this session (resolved later: run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86`; see the 2026-12-24 11:28:58 UTC entry below).
 - Never record secrets, device keys, signed XDR or private keys in this file. Device keys from seed/e2e remain only in SQLite or in memory; leak scans for existing DB device keys and `.env` secrets found none in README/spikes/evidence.
 
 
@@ -625,3 +625,34 @@ Lease #17: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
 - Checks rerun after docs edits: `npm run verify-tokens` PASS (80/80 vectors encode and decode; lifecycle scenario and golden fixtures pass); `npm test` PASS (20 SDK tests passed, 1 live test skipped, 25 contract tests passed).
 - Not done in Step 6: the 90-second video (Step 7) and the DoraHacks submission (Step 8) remain pending. No contract redeploy. Testnet only; testnet USDC has no value.
 - Leak scan after Step 6 edits: PASS — 123 repository files scanned, 5 device keys and 2 .env secret values checked, 0 hits; no Stellar secret-seed pattern found.
+
+
+## 2026-12-24 11:28:58 UTC — GitHub Actions observation and clean-clone `npm run demo` rehearsal
+
+- GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) on commit `d6a3f8679748afd620755752f036a419142a5806` (branch `main`, event `push`) completed with conclusion `success`.
+  - Job `SDK and web` (1m6s): all steps success — install dependencies, typecheck, tests (SDK vitest + contract tests), token vectors and lifecycle, build web app.
+  - Job `Contracts` (23s): all steps success — format check, clippy, contract tests.
+  - Only annotation: a Node.js 20 deprecation warning for `actions/checkout@v4` (the action was forced onto Node.js 24); it did not fail the run.
+- Clean-clone rehearsal: `git clone --depth 1 https://github.com/mwanga-org/mwanga.git /tmp/mwanga-clean-clone-rehearsal` checked out commit `d6a3f86` with a clean worktree and 98 files before install. `.env`, `.next`, `data` and `node_modules` were absent. The shell had no `OPERATOR_SECRET`, `DEMO_CUSTOMER_SECRET` or `DEPLOY_SECRET` set.
+  - `npm ci` exited 0.
+  - `PORT=3200 npm run demo` detected the missing build, ran `npm run build` (SDK typecheck + Next.js production build) and started the production server on `http://127.0.0.1:3200`.
+  - HTTP checks with no wallet and no keys: `GET /` returned 200 (27,330 bytes), `GET /demo` returned 200 (15,105 bytes), `GET /operator` returned 200 (12,157 bytes), `GET /api/health` returned 200 (814 bytes).
+  - `/api/health` returned `ok: true`, `hostedDemo: false`, contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` with `paused: false` and `matchesAsset: true`, `db.ok: true`, `secrets.operatorConfigured: false`, `secrets.demoCustomerConfigured: false`, `lowFunds: true`, `demoCustomer.canRun: false`, `errors: []`. The launcher printed a note that one-click demo runs are disabled without keys and read-only pages work.
+  - Shutdown: sent SIGINT to the demo process group; the npm wrapper exited with code 130. Port 3200 was closed after stop and no `next-server` process remained. No testnet transaction was sent. The launcher appended its `Step 5: local demo launcher` entry to the clone's `docs/evidence.md`; that was the only worktree change.
+  - Limits: the clone had no server keys, so this rehearsal proves the fresh-clone build, start and read-only pages only. Server-signed one-click demo runs are covered by the hosted demo and earlier testnet runs. The temporary clone was removed after the check. Testnet only; testnet USDC has no value.
+
+
+## 2026-12-24 11:32:54 UTC — Clean-clone rehearsal: install, demo, read-only pages and doctor
+
+- Fresh clone: `git clone --depth 1 https://github.com/mwanga-org/mwanga.git /tmp/mwanga-clean-clone-rehearsal2` checked out commit `d6a3f86` with a clean worktree and 98 files before install. `.env`, `.next`, `data` and `node_modules` were absent. The shell had no `OPERATOR_SECRET`, `DEMO_CUSTOMER_SECRET` or `DEPLOY_SECRET` set.
+- Install: `npm ci` exited 0.
+- `PORT=3300 npm run demo` ran the missing production build (SDK typecheck + Next.js build) and started the production server on `http://127.0.0.1:3300`. The launcher printed its note that server keys are not set, one-click demo runs are disabled and read-only pages work.
+- Read-only pages with no wallet and no keys:
+  - `GET /` returned 200 (27,330 bytes); `GET /demo` returned 200 (15,105 bytes); `GET /operator` returned 200 (12,157 bytes); `GET /pay/12` returned 200 (11,730 bytes); `GET /simulator/12` returned 200 (10,762 bytes); `GET /api/health` returned 200 (814 bytes).
+  - `/demo` rendered `Run full demo` and the label `Simulated hardware — official OpenPAYGO decoder. Not a real device.` `/operator` rendered `Demo operator key is held by the server. A real operator runs its own server and key.` `/pay/12` contained the banner `Testnet — test funds only`.
+  - `/api/health` returned `ok: true`, `hostedDemo: false`, contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` with `paused: false` and `matchesAsset: true`, `db.ok: true`, `secrets.operatorConfigured: false`, `secrets.demoCustomerConfigured: false`, `lowFunds: true`, `demoCustomer.canRun: false`, `errors: []`.
+- `npm run doctor` on the fresh clone exited 1 with `9 pass, 0 warn, 1 fail`.
+  - PASS: Deployment JSON (testnet; `CCFUXF…55LZCK`; Testnet USDC 7 dp); RPC / Horizon / passphrase; Contract config (`usdc == asset.sac`, `paused=false`); Asset SAC + decimals (7); Demo customer USDC (`50.00`, operator `0.00`); Operator XLM (`9998.2258873`, ≥ 5.00); Demo customer XLM (`9975.6144458`, ≥ 2.00); Database writable; Token self-test (days token accepted at value 7, count 2; 998 accepted and PAYGo disabled).
+  - FAIL: `Device row (seed)` — `no device row; run npm run seed`. A fresh clone has no local seeded device row, and `npm run seed` was not run because the clone has no testnet operator key.
+- Shutdown: sent SIGINT to the demo process group; the npm wrapper exited with code 130, port 3300 closed, and no server answered after stop. No testnet transaction was sent. The launcher and doctor appended entries to the clone's `docs/evidence.md`; that was the only tracked worktree change. The temporary clone was removed after the check.
+- Limits: with no server keys, this rehearsal proves the fresh-clone install, build, start, read-only page responses and local doctor checks. It does not prove one-click server-signed demo runs (covered by the hosted demo and earlier testnet runs) or a passing local `doctor` before `npm run seed` with testnet keys. Testnet only; testnet USDC has no value.
