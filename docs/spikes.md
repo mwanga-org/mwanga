@@ -1,7 +1,7 @@
 # Mwanga — Spike Plan and Results
 
-**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 is a hosting-stub pass on Railway). Step 2 contract deployed and testnet flow recorded in `docs/evidence.md`. Step 3 SDK complete: `verify-tokens`, typecheck and vitest pass, including a read-only check against the deployed contract and Step 2 evidence.
-**Date:** 2026-12-22 (UTC)
+**Status:** Step 0 complete. S1, S2, S3 and S4 complete: **GO** (S4 was a hosting-stub pass on Railway; Step 4 replaced the stub with the real Next.js web app). Step 2 contract deployed and testnet flow recorded in `docs/evidence.md`. Step 3 SDK complete: `verify-tokens`, typecheck and vitest pass, including a read-only check against the deployed contract and Step 2 evidence. Step 4 web app complete: typecheck/build pass, local and hosted `/demo` runs succeed on testnet with SQLite on `/data` and no wallet. Follow-up 2026-12-24: rate-limit paths tested on a local production server and browser wallet-signed `pay` exercised with the Albedo web wallet via Stellar Wallets Kit in headless Chromium; a browser extension wallet is not yet tested.
+**Date:** 2026-12-23 (UTC)
 **Deadline:** 2026-12-29, 20:00 UTC
 **Repo:** https://github.com/mwanga-org/mwanga
 **Network:** Stellar testnet only. No mainnet. No real funds.
@@ -251,6 +251,17 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 - The stub remains deployed at `https://web-production-3ea42785.up.railway.app` for inspection. Replace it with the real app in Step 4; keep the same volume rule (never ephemeral/serverless SQLite).
 - No fallback to local-only demo is needed.
 
+### 6.6 Step 4 replacement: real web app on the same Railway service (2026-12-23)
+
+- The S4 stub was replaced by `apps/web` (Next.js 16.5.3, one Node process) on the same Railway project `mwanga-s4`, service `web`, URL `https://web-production-3ea42785.up.railway.app`, keeping volume `web-volume` at `/data`.
+- Deployment `7a0c34f6-cbd0-4860-bea3-261bb4d49f96` `SUCCESS`; root `railway.json` sets `buildCommand: npm run build`, `startCommand: npm run start`, and healthcheck `/api/health`.
+- Host env names: `DATA_DIR=/data`, `HOSTED_DEMO=1`, `HOST=0.0.0.0`, `PUBLIC_URL`, `DEMO_DAILY_RUNS=20`, `DEMO_COOLDOWN_MS=30000`, `STELLAR_NETWORK=testnet`, `RPC_URL`, `HORIZON_URL`, `OPERATOR_SECRET`, `DEMO_CUSTOMER_SECRET` (real testnet operator and demo customer; secrets only in Railway, not in the repo). `DEPLOY_SECRET` is absent.
+- SQLite database `/data/mwanga.db` on the persistent volume; `GET /api/health` returned `ok: true`, `hostedDemo: true`, `contract.paused: false`, `contract.matchesAsset: true`, `db.ok: true`, and no errors.
+- Hosted demo run 1: lease `6`, 9 steps, 6 testnet transactions, `28,663 ms` server time, no wallet; final simulator `paygEnabled = false`, `daysLeft = 14`, entered tokens `765075400`, `133466400`, `306909391`; replay of `765075400` returned `used`/`value: -2`; customer USDC `25.50 → 18.50`, operator USDC `24.50 → 31.50`.
+- Local clean demo run 3: lease `5`, `28,583 ms`, tokens `751631083`, `467045083`, `449946074`; local browser checked `/demo`, `/operator`, `/pay/5`, `/simulator/5`, including simulator replay rejection `old token: this code was already used.`.
+- Full tx hashes, token counts and page checks are in `docs/evidence.md` under 2026-12-23 Step 4.
+- Follow-up 2026-12-24: rate-limit paths were exercised on a local production server (`busy` 409, `cooldown` 429 with `Retry-After`, `daily_limit` 429, `low_funds` 503), and a browser wallet-signed `pay` on `/pay/11` completed with the Albedo web wallet via Stellar Wallets Kit in headless Chromium (lease `owned`, tokens `903823667` and `274941664`). See `docs/evidence.md`. A browser extension wallet (e.g. Freighter) is still not exercised. The pay transaction path itself is also proven in Step 2 and in the server-signed Step 4 demo. The cooldown is measured from `last_demo_run_at` (run start) per `ARCHITECTURE.md` §6.4; a run longer than 30 s lets a new run start right after it finishes. The simulator is simulated hardware using the official OpenPAYGO decoder, not a hardware test.
+
 ## 7. Open questions from `ARCHITECTURE.md` §14.2
 
 | Question | Answer / status |
@@ -261,7 +272,7 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 | Exact Stellar CLI commands for `deploy --test-dollar` | Not needed: S3 chose primary testnet USDC. Keep only as fallback. |
 | Whether `stellar contract verify` supports the deployed WASM | Pending Step 5. |
 | Testnet ledger close time and TTL | **Answered in S2.** About 5 s per ledger; 30 days = `518,400` ledgers; `threshold = extend_to` bumps on every write. See §4.5. |
-| Testnet transaction time for 6 txs (hosted demo target) | **Answered in S4 (stub).** Six sequential classic testnet USDC txs on the Railway stub took 27.6 s server time (31.2–35.7 s total HTTP), inside 60 s. S2 proved one Soroban `pay` confirms in one ledger; the full 6-Soroban-tx demo run is measured in Step 6 `e2e`. |
+| Testnet transaction time for 6 txs (hosted demo target) | **Answered in S4 (stub) and Step 4 (real app).** Stub: six classic testnet USDC txs in 27.6 s server time. Real app: 6 Soroban txs (create, 2 pays, 3 issues) in `28,663 ms` hosted and `28,583 ms` local, inside the 60 s target; full transaction list in `docs/evidence.md`. Step 6 `e2e` should re-measure from a clean DB. |
 
 ## 8. Notes and gaps
 
@@ -272,7 +283,8 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 - **998 decoding differs by library surface:** Node `Meter` returns `{ value: 998, type: SET_TIME }`; Python returns `value = None`, `type = DISABLE_PAYG`. The token and count are identical. The contract records `TokenKind::Ownership` with value `998`.
 - **`usedCounts` detail:** after a Set Time token, the library stores a wide range of used counts, including negative numbers. `simulatorView` may show this list as-is or show a clearer summary; decide in Step 3 and document it.
 - **S3 DEX liquidity:** testnet DEX offers can change or reset. `fund` must quote `/paths` and use `sendMax` headroom; Circle faucet is a manual fallback only. S3 scratch keys were removed after recording results.
-- **S4 host stub:** Railway trial, one Node process with a 500 MB volume at `/data`; Node `22.22.1`; `node:sqlite` is experimental and prints a warning. The volume must be mounted before SQLite writes. Set the single-run lock before any `await`. Stub URL and public keys are in §6; test secrets are Railway variables only.
+- **S4 host stub:** Railway trial, one Node process with a 500 MB volume at `/data`; Node `22.22.1`; `node:sqlite` is experimental and prints a warning. The volume must be mounted before SQLite writes. Set the single-run lock before any `await`. Stub URL and public keys are in §6; test secrets are Railway variables only. The stub was replaced by the real app in Step 4; see §6.6.
+- **Demo cooldown duration:** `DEMO_COOLDOWN_MS` defaults to 30 s measured from `last_demo_run_at` (run start), per `ARCHITECTURE.md` §6.4. Real runs took 49–61 s in the follow-up test, so an immediate retry after a long run may be accepted. The fixed number and rule were not changed.
 - **Step 2 deploy:** the real `mwanga-lease` contract is deployed at `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` (WASM hash `4527bfdc...`, ledger `6392266`). `deployments/testnet.json` records the public addresses; lease 1 scripted pay → issue → simulator evidence is in `docs/evidence.md`.
 - **Testnet reset:** if testnet resets, rerun S2/S3 proofs and refresh `docs/evidence.md` and `deployments/testnet.json`.
 
@@ -287,4 +299,5 @@ The first stub set `inFlight` after the `await` balance check. In the first para
 | S4 hosting target | Human chose Railway on 2026-12-22 and approved the device-code login. |
 | Step 2 gate (contract complete, `cargo test` green, scripted pay → issue → simulator accept on testnet) | **PASS** — 25 unit tests pass; contract `CCFUX...` deployed; lease 1 flow proof in `docs/evidence.md`. |
 | Step 3 gate (`packages/sdk`, golden fixtures, `verify-tokens`, vitest) | **PASS** — `npm run verify-tokens` passes (80/80 vectors encode + decode, lifecycle scenario, golden fixtures); 20 offline vitest tests pass; live read-only vitest check (`MWANGA_LIVE_TESTNET=1`) matches deployed contract `CCFUX...` and Step 2 evidence; typecheck passes. |
+| Step 4 gate (web app pages, API, SQLite, hosted `/demo` with no wallet) | **PASS** — typecheck and Next build pass; hosted `/demo` run 1 (lease `6`) completed 6 testnet txs in `28,663 ms` with no wallet; local `/demo` run 3 (lease `5`) completed in `28,583 ms`; SQLite on Railway volume `/data`; hosted `/api/health` `ok: true`; browser checks on `/demo`, `/operator`, `/pay/[id]`, `/simulator/[id]` and simulator replay rejection. Follow-up 2026-12-24: local production server returned `busy` 409, `cooldown` 429 with `Retry-After`, `daily_limit` 429 and `low_funds` 503; browser wallet-signed `pay` on `/pay/11` completed with the Albedo web wallet (lease `owned`, tokens `903823667`, `274941664`, simulator `paygEnabled: false`). A browser extension wallet is not tested. See §6.6 and `docs/evidence.md`. |
 | Stop-and-ask event | S4 was blocked until the human chose Railway; no S1/S2 failure. |
