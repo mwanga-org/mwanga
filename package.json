@@ -16,8 +16,10 @@
     "test:sdk": "vitest run",
     "test": "npm run test:sdk && npm run test:contracts",
     "verify-tokens": "tsx scripts/verify-tokens.ts",
-    "typecheck": "npm run typecheck -w @mwanga/sdk",
-    "build": "npm run typecheck -w @mwanga/sdk"
+    "typecheck": "npm run typecheck -w @mwanga/sdk && npm run typecheck -w web",
+    "build": "npm run typecheck -w @mwanga/sdk && npm run build -w web",
+    "dev": "npm run dev -w web",
+    "start": "npm run start -w web"
   },
   "devDependencies": {
     "@types/node": "22.20.8",
