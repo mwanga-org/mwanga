@@ -213,3 +213,19 @@ Node and Python also derive the same starting code from the fixture key: `573664
 **GO.** `openpayg-token-node@1.0.0` works on the pinned Node `22.22.1` runtime (published ESM `dist`), passes all 80 official vectors and the lifecycle scenario, matches the official Python library in both directions for the fixture tokens, and confirms the parity, count-jump and 998 rules used by the contract.
 
 No stop-and-ask event occurred. If a future check disagrees with these results, stop and ask the human. Never replace these tokens with a custom format.
+
+## 11. Project wrapper verification (Step 3 and Step 6)
+
+Re-run on 2026-12-24 on the pinned Node `22.22.1` with `openpayg-token-node@1.0.0` and the repository wrapper in `packages/sdk/src/token.ts`.
+
+```bash
+npm run verify-tokens
+npm test
+```
+
+Results:
+
+- `npm run verify-tokens` — **PASS**. Official vectors: total `80` (expected `80`); encode `80/80`; decode `80/80`; extended `40`; restricted digit set `40`. Lifecycle scenario: all 8 step rows pass (`399845819` count 2 buy 30 days; replay returns `value = -2`; `395084796` count 4 buy 7 more days; `867735799` count 5 Set Time 10; out-of-order B `922643792` count 8 and older A `751851794` count 6 both accepted; disable 998 `415340787` count 9; re-activate `799278803` count 11). Golden fixtures: `016609796` days 7 count 2, `490583792` days 3 count 4 and `129635787` ownership 998 count 5 all match the expected token strings, counts and Meter results.
+- `npm test` — **PASS**. SDK vitest: 6 test files passed, 1 live test file skipped; 20 tests passed, 1 skipped (the live read-only contract check runs only with `MWANGA_LIVE_TESTNET=1`; its Step 3 result is recorded in `docs/spikes.md`). Contract tests: 25 passed, 0 failed. The SDK suite covers the token wrapper against the golden fixtures, simulator replay rejection and the waiting period, policy, event decoding, address helpers and explorer links.
+- The wrapper uses the library constants (`constants.TOKEN_TYPE_ADD_TIME`, `constants.TOKEN_TYPE_SET_TIME`, `constants.PAYG_DISABLE_VALUE`) and never hard-codes Node token type numbers. The S1 Python cross-check in §9 remains the independent reference check; tokens are never generated with a custom format.
+- Source notice for the vendored corpus is preserved at `packages/sdk/src/vectors/NOTICE`.
