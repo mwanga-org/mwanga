@@ -583,3 +583,45 @@ Lease #17: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
   - `npm run e2e` — PASS after the simulator-days assertions: leases `#17` (Owned) and `#18` (Cancelled); tokens `201996549` (count 2), `150579549` (count 4), `015940540` (count 5, 998); all negative simulation checks passed; contract USDC 0. Detailed hashes, links and simulator results are in the script-appended block above.
   - `npm run demo` — PASS; server served HTTP 200, stopped on SIGINT, and standalone `tsx scripts/demo.ts` exited with code `0`.
 - The contract source, CI workflow and README claims were not changed by this review; the deployed testnet contract was not redeployed. Testnet only; testnet USDC has no value.
+
+
+## 2026-12-24 10:54:30 UTC — Step 5: fund demo customer USDC from operator
+
+- Top-up from operator to demo customer: `086f334b646fbf09c9e42066ba49c10d7198b9b44b51ed5870943a39d5226c5e` (https://stellar.expert/explorer/testnet/tx/086f334b646fbf09c9e42066ba49c10d7198b9b44b51ed5870943a39d5226c5e).
+- Demo customer USDC: 43.00 → 50.00; operator USDC: 7.00 → 0.00; target 50.00.
+- XLM: operator 9998.2258873, demo customer 9975.6144458.
+- Testnet only; testnet USDC has no value.
+
+
+## 2026-12-24 10:54:44 UTC — Step 5: doctor health check
+
+- Result: 11 pass, 0 warn, 0 fail; remote `https://web-production-3ea42785.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CCFUXF…55LZCK; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 50.00 USDC; operator 0.00 USDC
+- Operator XLM: PASS — 9998.2258873 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.6144458 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Device row (seed): PASS — 5 device row(s); device key present (not shown)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+
+
+## 2026-12-24 — Step 6: interop/security docs, full README, MIT license and clean-browser hosted smoke
+
+- Hosted clean-browser smoke test: fresh incognito Chromium tab (no wallet, no extensions, no prior site data) opened the hosted app at `https://web-production-3ea42785.up.railway.app`.
+  - `/` loaded with HTTP 200, the testnet banner, contract `CCFU…LZCK` link, honest-limits block and prior-art links. `/demo` showed testnet health ready, demo customer `50.00` USDC, `20 runs left today`, and an enabled `Run full demo` button.
+  - Clicked `Run full demo` with no wallet. `POST /api/demo/run` returned `202`; run #2 completed in `26,785 ms` (`26.8 s` on the page) as lease `#19`.
+  - Run #2 testnet transactions: create_lease `1fd813a53ce203b5e3b8e236028a563018479a1f5102fbedf04706f0236f3c71`; pay 7 days `b00decc5903c075ac34f83c470f1f3ac2fbbb3aefa8932f4ab31828ad0385ce0`; issue 7-day token `7e48d30b0c71e1d3ff5a247b611f3cef3c64cd18a00f5dbb407bf849b64bdbe5` (token `480247085`, count 2, value 7); pay 7 more days `5cf03b74cd17145b8f66b93c713e6165490893e019a8b81b1f58056803b76e4c`; issue second 7-day token `c47bb853957bc998b93b99f2fd38e61a70a90d765da76b8269c751936d62c175` (token `774145085`, count 4, value 7); issue ownership token `80007670bf9ebfd6f70bbe7d776d9b81e2e9a6c7074868d7e873963a469cdf4f` (token `328980076`, count 5, value 998).
+  - Live simulator card ended with `PAYGo disabled: device is owned.`, days left `14.00`, last count `5`, accepted tokens `3`, PAYGo enabled `No`.
+  - `/simulator/19` showed the same state and history. Entering replay token `480247085` returned `old token: this code was already used.`; days left stayed `14.00`, last count stayed `5`, PAYGo stayed disabled, and accepted history stayed at 3.
+  - `/pay/19` rendered read-only with no wallet: `Owned — no more payments`, 14 paid of 14 days, 0 days left, 14 token days, untokenized credit `None`, and disabled pay buttons behind `Connect testnet wallet`. `/operator` rendered with the testnet banner and the server-key note.
+  - Browser logs: no console messages or errors. Network responses were 200 for pages, scripts, styles, API reads and `/api/demo/run` 202. No wallet connection was used.
+  - Hosted balances after run: demo customer `43.00` USDC (from `50.00`), operator `7.00` USDC (from `0.00`). `npm run fund` recycled `7.00` USDC in tx `086f334b646fbf09c9e42066ba49c10d7198b9b44b51ed5870943a39d5226c5e`, restoring demo customer `50.00` and operator `0.00`. Hosted `/api/health`: `ok: true`, `lowFunds: false`, `canRun: true`.
+  - `npm run doctor -- --remote https://web-production-3ea42785.up.railway.app`: `11 pass, 0 warn, 0 fail`.
+- Docs and license updates: `docs/interop.md` now records the project wrapper verification (80/80 vectors encode/decode, lifecycle scenario, golden fixtures, 20 SDK tests + 1 skipped live test, 25 contract tests). `docs/security.md` now records the trust model, threat notes, key handling, controls and limits. README now has the required sections: What, Who, How it works, How to run, Evidence, Interop, Prior art, Testnet limits, What is mocked (the device), Device keys, Stretch status, Security, Docs and License, with 6 lease #1 tx links, hosted run #2 tx links and token digits. `LICENSE` is now MIT (Copyright 2026 Mwanga contributors); root `package.json` declares `MIT`; the vendored OpenPAYGO corpus keeps its Apache-2.0 notice at `packages/sdk/src/vectors/NOTICE`. `docs/spikes.md` records the Step 6 gate as PASS.
+- Checks rerun after docs edits: `npm run verify-tokens` PASS (80/80 vectors encode and decode; lifecycle scenario and golden fixtures pass); `npm test` PASS (20 SDK tests passed, 1 live test skipped, 25 contract tests passed).
+- Not done in Step 6: the 90-second video (Step 7) and the DoraHacks submission (Step 8) remain pending. No contract redeploy. Testnet only; testnet USDC has no value.
+- Leak scan after Step 6 edits: PASS — 123 repository files scanned, 5 device keys and 2 .env secret values checked, 0 hits; no Stellar secret-seed pattern found.

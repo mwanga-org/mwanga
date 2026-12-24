@@ -1,0 +1,88 @@
+# Security and Trust Model
+
+**Status:** MVP on Stellar testnet only. Not audited, not mainnet-ready and not a production security claim.
+
+- Contract: `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` (`contracts/lease`).
+- Asset: Stellar testnet USDC, SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`, 7 decimals.
+- Trust model source: `ARCHITECTURE.md` §9.
+- Evidence and transaction hashes: `docs/evidence.md`.
+
+## 1. What the contract guarantees
+
+These rules are enforced by `mwanga-lease` and covered by the 25 contract unit tests and the testnet `e2e` negative checks.
+
+- **Payment destination.** In `pay`, the receiver is `lease.operator`, fixed at lease creation. No caller can redirect a payment.
+- **Payer identity.** Only `lease.customer` can pay. Both the Soroban auth check and the address equality check must pass. A third party cannot pay for, or take over, a lease.
+- **Paid and tokenised day bounds.** `token_days <= paid_days <= total_days`. `pay` rejects a payment that exceeds the lease or an amount outside 1..=7 days. `issue_token` rejects days that exceed untokenised credit.
+- **Token order.** A days token needs an even count. An ownership token needs an odd count. Every count must be `last_token_count + 1` or `+ 2`. Token records are append-only.
+- **Ownership.** The 998 token is issued only when `paid_days == total_days`, with `days == 0`, at most once. It sets the lease to `Owned` and ends further payments and token issues.
+- **Cancel.** Only the operator can cancel, and only while the lease is `Active` with `paid_days == 0`. A lease with payments cannot be cancelled.
+- **Pause.** The owner can pause the contract. Paused blocks `create_lease`, `pay` and `issue_token`. Views still work, and `cancel_lease` still works for an unpaid lease. The owner has no function to move funds or issue tokens.
+- **No custody.** The contract has no deposit, withdraw, fee or balance function. Its only token call is the direct SAC transfer in `pay` from the customer to the lease operator. The contract's USDC balance is checked as `0` in the contract tests and `e2e`; the contract holds no funds.
+- **Append-only records and views.** Lease and token records are keyed by lease id and token sequence. Unknown leases return `LeaseNotFound`. Views read stored data.
+
+## 2. What is trusted (off-chain)
+
+- **Token digits.** The contract cannot check OpenPAYGO token digits because the device key is not on-chain. The contract checks credit, status, parity and count order. The device checks the digits. The demo proves the token format with `openpayg-token-node@1.0.0` and its official `Meter` decoder; see `docs/interop.md`.
+- **Device keys.** The operator holds the device keys, as in normal PAYGo. On the hosted demo they are test keys in the server's SQLite file. A live deployment would need a KMS or HSM with per-operator access. No security claim is made about key storage in this demo.
+- **Token delivery.** The contract does not force an operator to issue a token after a payment. The customer can see paid days on-chain, and the operator's business depends on delivering tokens. In the web app, the pay page issues the token automatically after payment confirms. There is no payment watcher in the MVP, so a payment sent directly from a wallet CLI does not automatically trigger a token issue.
+- **Receiving address.** `pay` sends USDC to `lease.operator`. If an operator uses a hot key, that is the operator's risk. The demo operator is a testnet key held by the server.
+- **Refunds and disputes.** There is no refund or chargeback path on-chain. Refunds are off-chain business policy and are not implemented.
+- **Hosted demo keys.** `OPERATOR_SECRET` and `DEMO_CUSTOMER_SECRET` are testnet keys stored as host environment variables, with small test balances. The deploy key (`DEPLOY_SECRET`) is not on the host. Demo keys and device keys are test-only.
+
+## 3. Threat notes
+
+| Threat | Answer |
+|---|---|
+| Someone else pays for a lease to hijack it? | `pay` requires the lease customer's auth and address. A third-party payment is not possible in the MVP. |
+| Operator changes the payment destination? | The operator is set in `create_lease` and never changes. A new lease is a new id. |
+| Operator issues more token days than paid? | Revert `CreditExceeded`. |
+| Operator reuses a token count or picks a bad parity? | Revert `InvalidTokenCount`. A device would reject such a token too. |
+| Operator issues 998 before full payment? | Revert `NotFullyPaid`. |
+| Operator cancels after taking money? | Revert `LeaseHasPayments`. |
+| Admin steals funds or issues tokens? | The owner has no such function. There are no funds in the contract. The owner can only pause. |
+| Fake token at the device? | The official `Meter` rejects it (`invalid`). An invalid entry starts the Meter waiting period. |
+| Replay of an old token? | The official `Meter` returns `used` (`value = -2`); no days are added. |
+| Stale count read by the service? | The contract rejects the count; the service re-reads once and recomputes. |
+| Device key leak | The API never returns the key; logs never include it; pages never include it; keys are never put on-chain or in docs. The demo uses test keys. |
+| Spam leases or tokens | Each lease and token costs a network fee paid by the creator. There is no subsidy. |
+| Demo drained by repeated clicks | One run at a time, 30 s cooldown, daily cap (`DEMO_DAILY_RUNS`, default 20), and a low-funds guard that pauses the button. |
+| Phishing on `/pay/[id]` | The pay page shows the exact operator address, amount, lease id and device hash prefix. The wallet shows the receiver. Customers should check the receiver. |
+| Secret leak in git | `.env` and `data/` are gitignored; `deployments/testnet.json` has public addresses only; CI uses no secrets. |
+| Secret or device key in docs/logs | Checked by a scan for `.env` secret values and device keys before submission; no device keys or secret values are present in the repository docs. |
+
+## 4. Key and secret handling
+
+- `.env` and `.env.*` are ignored, except `.env.example`, which contains names and safe defaults only.
+- `data/` (local SQLite, including test device keys) is ignored. No `data/` file is committed.
+- `.env` secret values checked: `OPERATOR_SECRET`, `DEMO_CUSTOMER_SECRET`. Both are testnet-only keys. `DEPLOY_SECRET` is for deployment scripts only and is never set on the host.
+- Device keys live in `devices.device_key_hex` in SQLite. They are never returned by an API, never put in a page, never logged, never put in an event or on-chain, and never put in docs or evidence.
+- `deployments/testnet.json` records only public network data: contract id, owner, operator, demo customer, asset and demo terms.
+- The hosted demo uses two server-side testnet keys and persistent SQLite on a mounted disk. Never run hosted SQLite on a serverless or ephemeral filesystem.
+- CI (`.github/workflows/ci.yml`) runs with no repository secrets.
+
+## 5. Controls checked by tests and scripts
+
+- **Contract unit tests:** 25 tests pass for auth, customer/operator equality, payment moves, zero contract balance, credit bounds, count parity and jump, ownership preconditions, cancel rules, pause rules, views and TTL extension.
+- **Protocol flow:** `npm run e2e` passes on testnet twice in a row and again after review. It checks the full days and ownership flow, replay rejection, and negative simulations for wrong count, overpay (exceed lease), non-operator and non-customer. It also checks lease cancellation on an unpaid lease.
+- **Token self-test:** `npm run doctor` generates a throwaway key and checks that the days token is accepted and the 998 token disables PAYGo.
+- **Simulator:** uses the official OpenPAYGO `Meter`; replay returns `old token` with `value = -2`; accepted history excludes used and invalid tokens.
+- **Wallet pay path:** browser wallet-signed `pay` on `/pay/[leaseId]` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease `#11`). A browser extension wallet such as Freighter was not tested.
+- **Hosted smoke test:** a clean incognito browser session loaded the hosted app on 2026-12-24 with no wallet, ran `/demo` Run #2 (lease `#19`, six testnet transactions, three tokens), checked the simulator replay rejection on `/simulator/19`, checked `/pay/19` in read-only mode and `/operator`, with no browser console errors. See `docs/evidence.md`.
+- **Hosted rate-limit paths:** `busy` (409), `cooldown` (429 with `Retry-After`), `daily_limit` (429) and `low_funds` (503) were tested on a local production server; see `docs/evidence.md` and `docs/spikes.md`.
+- **Health:** `npm run doctor` passes locally (10 checks) and with `--remote` against the hosted URL (11 checks).
+
+## 6. Known limits and open security items
+
+- No third-party audit. Do not call this contract audited, production-ready or bank-grade.
+- Testnet only. Testnet USDC has no value. There is no mainnet deployment.
+- No real hardware. The device is a server-side simulator that runs the official OpenPAYGO decoder. No firmware, keypad, BLE, GSM or WiFi device was tested.
+- Device keys in the demo are test keys in plain SQLite. A live service would need a KMS/HSM, per-operator key isolation and operational controls.
+- The contract does not verify token digits. The operator is trusted to generate valid tokens and deliver them after payment.
+- No payment watcher. Payments outside the pay page need manual operator token issuance.
+- No refunds, chargebacks, escrow or dispute process on-chain.
+- The simulator waiting period lives in server memory and resets on restart. Days left count from simulator rebuild time; counts, replay rejection and PAYGo state are rebuilt from accepted tokens.
+- Only the Albedo web wallet path was tested in a browser. Browser extension wallets were not tested.
+- `npm run e2e` spends 7.00 testnet USDC from the demo customer per run; `npm run fund` recycles USDC from the operator back to the demo customer to keep the hosted demo float at the 50.00 target.
+- GitHub Actions has not yet been observed running; the same CI commands pass locally. `stellar contract verify` is not supported by the pinned Stellar CLI `30.0.1`, so no source/WASM verification claim is made.
+- No secrets, private keys, `.env` file or device keys are committed. A final scan is recorded in `docs/evidence.md`.
