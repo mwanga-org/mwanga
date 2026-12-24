@@ -14,10 +14,10 @@ use crate::events::{
     LeaseCancelled, LeaseCreated, LeaseOwned, PausedChanged, PaymentRecorded, TokenIssued,
 };
 use crate::rules::{
-    is_valid_device_hash, is_valid_next_count, is_valid_ownership_count, is_valid_price,
-    is_valid_start_count, is_valid_total_days, is_valid_days_count, payment_amount,
-    MAX_DAYS_PER_PAYMENT, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE,
-    MIN_DAYS_PER_PAYMENT, MIN_TOKEN_DAYS, OWNERSHIP_VALUE, TTL_EXTEND_TO, TTL_THRESHOLD,
+    is_valid_days_count, is_valid_device_hash, is_valid_next_count, is_valid_ownership_count,
+    is_valid_price, is_valid_start_count, is_valid_total_days, payment_amount,
+    MAX_DAYS_PER_PAYMENT, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE, MIN_DAYS_PER_PAYMENT, MIN_TOKEN_DAYS,
+    OWNERSHIP_VALUE, TTL_EXTEND_TO, TTL_THRESHOLD,
 };
 use crate::types::{Config, DataKey, Lease, Status, TokenKind, TokenRecord};
 
@@ -114,10 +114,9 @@ impl MwangaLease {
             .get(&DataKey::OperatorLeases(operator.clone()))
             .unwrap_or_else(|| Vec::<u64>::new(&env));
         operator_leases.push_back(id);
-        env.storage().persistent().set(
-            &DataKey::OperatorLeases(operator.clone()),
-            &operator_leases,
-        );
+        env.storage()
+            .persistent()
+            .set(&DataKey::OperatorLeases(operator.clone()), &operator_leases);
         Self::extend_key(&env, &DataKey::OperatorLeases(operator.clone()));
 
         let mut customer_leases: Vec<u64> = env
@@ -126,10 +125,9 @@ impl MwangaLease {
             .get(&DataKey::CustomerLeases(customer.clone()))
             .unwrap_or_else(|| Vec::<u64>::new(&env));
         customer_leases.push_back(id);
-        env.storage().persistent().set(
-            &DataKey::CustomerLeases(customer.clone()),
-            &customer_leases,
-        );
+        env.storage()
+            .persistent()
+            .set(&DataKey::CustomerLeases(customer.clone()), &customer_leases);
         Self::extend_key(&env, &DataKey::CustomerLeases(customer.clone()));
 
         Self::extend_instance(&env);
@@ -159,10 +157,13 @@ impl MwangaLease {
         if lease.status != Status::Active {
             return Err(Error::LeaseNotActive);
         }
-        if days < MIN_DAYS_PER_PAYMENT || days > MAX_DAYS_PER_PAYMENT {
+        if !(MIN_DAYS_PER_PAYMENT..=MAX_DAYS_PER_PAYMENT).contains(&days) {
             return Err(Error::InvalidDays);
         }
-        let paid_days = lease.paid_days.checked_add(days).ok_or(Error::MathOverflow)?;
+        let paid_days = lease
+            .paid_days
+            .checked_add(days)
+            .ok_or(Error::MathOverflow)?;
         if paid_days > lease.total_days {
             return Err(Error::ExceedsLease);
         }
@@ -172,7 +173,9 @@ impl MwangaLease {
         token.transfer(&lease.customer, &lease.operator, &amount7);
 
         lease.paid_days = paid_days;
-        env.storage().persistent().set(&DataKey::Lease(lease_id), &lease);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Lease(lease_id), &lease);
         Self::extend_key(&env, &DataKey::Lease(lease_id));
         Self::extend_instance(&env);
         PaymentRecorded {
@@ -214,10 +217,9 @@ impl MwangaLease {
             return Err(Error::InvalidTokenCount);
         }
 
-        let value: u32;
-        match kind {
+        let value: u32 = match kind {
             TokenKind::Days => {
-                if days < MIN_TOKEN_DAYS || days > MAX_TOKEN_DAYS {
+                if !(MIN_TOKEN_DAYS..=MAX_TOKEN_DAYS).contains(&days) {
                     return Err(Error::InvalidDays);
                 }
                 if !is_valid_days_count(count) {
@@ -231,7 +233,7 @@ impl MwangaLease {
                     return Err(Error::CreditExceeded);
                 }
                 lease.token_days = next_token_days;
-                value = days;
+                days
             }
             TokenKind::Ownership => {
                 if days != 0 {
@@ -244,9 +246,9 @@ impl MwangaLease {
                     return Err(Error::NotFullyPaid);
                 }
                 lease.status = Status::Owned;
-                value = OWNERSHIP_VALUE;
+                OWNERSHIP_VALUE
             }
-        }
+        };
 
         let seq = lease.token_seq.checked_add(1).ok_or(Error::MathOverflow)?;
         lease.token_seq = seq;
@@ -262,7 +264,9 @@ impl MwangaLease {
             issued_at: now,
         };
 
-        env.storage().persistent().set(&DataKey::Lease(lease_id), &lease);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Lease(lease_id), &lease);
         Self::extend_key(&env, &DataKey::Lease(lease_id));
         env.storage()
             .persistent()
@@ -304,7 +308,9 @@ impl MwangaLease {
             return Err(Error::LeaseHasPayments);
         }
         lease.status = Status::Cancelled;
-        env.storage().persistent().set(&DataKey::Lease(lease_id), &lease);
+        env.storage()
+            .persistent()
+            .set(&DataKey::Lease(lease_id), &lease);
         Self::extend_key(&env, &DataKey::Lease(lease_id));
         Self::extend_instance(&env);
         LeaseCancelled { lease_id }.publish(&env);

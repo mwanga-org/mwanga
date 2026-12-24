@@ -1,16 +1,16 @@
+use soroban_sdk::xdr::ContractEvent;
 use soroban_sdk::{
     testutils::{storage::Persistent as _, Address as _, Events as _, Ledger as _},
     token::{StellarAssetClient, TokenClient},
     vec, Address, BytesN, Env, Event as _, Vec,
 };
-use soroban_sdk::xdr::ContractEvent;
 
 use crate::errors::Error;
 use crate::events::{
     LeaseCancelled, LeaseCreated, LeaseOwned, PausedChanged, PaymentRecorded, TokenIssued,
 };
 use crate::rules::{
-    is_valid_device_hash, is_valid_days_count, is_valid_next_count, is_valid_ownership_count,
+    is_valid_days_count, is_valid_device_hash, is_valid_next_count, is_valid_ownership_count,
     is_valid_price, is_valid_start_count, is_valid_total_days, payment_amount,
     MAX_DAYS_PER_PAYMENT, MAX_PRICE_PER_DAY7, MAX_START_COUNT, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE,
     MIN_PRICE_PER_DAY7, OWNERSHIP_VALUE, TTL_EXTEND_TO,
@@ -146,8 +146,14 @@ fn create_lease_stores_lease_indexes_and_event() {
     let second_id = create_lease(&env, &client, &operator, &customer, 10_000_000, 30, 1);
     assert_eq!(second_id, 2);
     assert_eq!(client.lease_count(), 2);
-    assert_eq!(client.list_operator_leases(&operator), vec![&env, 1u64, 2u64]);
-    assert_eq!(client.list_customer_leases(&customer), vec![&env, 1u64, 2u64]);
+    assert_eq!(
+        client.list_operator_leases(&operator),
+        vec![&env, 1u64, 2u64]
+    );
+    assert_eq!(
+        client.list_customer_leases(&customer),
+        vec![&env, 1u64, 2u64]
+    );
     assert_eq!(client.get_lease(&2).start_count, 1);
     assert_eq!(client.get_lease(&2).last_token_count, 1);
 }
@@ -163,8 +169,14 @@ fn create_lease_validates_inputs_and_boundaries() {
     let zero_hash = BytesN::from_array(&env, &[0u8; 32]);
 
     let bad_price_low = client.try_create_lease(&operator, &customer, &hash, &0, &14, &0);
-    let bad_price_high =
-        client.try_create_lease(&operator, &customer, &hash, &(MAX_PRICE_PER_DAY7 + 1), &14, &0);
+    let bad_price_high = client.try_create_lease(
+        &operator,
+        &customer,
+        &hash,
+        &(MAX_PRICE_PER_DAY7 + 1),
+        &14,
+        &0,
+    );
     assert_eq!(bad_price_low, Err(Ok(Error::InvalidPrice)));
     assert_eq!(bad_price_high, Err(Ok(Error::InvalidPrice)));
 
@@ -393,9 +405,30 @@ fn pay_rejects_paused_cancelled_and_owned_leases() {
     let owned_lease = create_lease(&env, &client, &operator, &customer, 5_000_000, 14, 0);
     client.pay(&customer, &owned_lease, &7);
     client.pay(&customer, &owned_lease, &7);
-    client.issue_token(&operator, &owned_lease, &TokenKind::Days, &7, &2, &16_609_796);
-    client.issue_token(&operator, &owned_lease, &TokenKind::Days, &7, &4, &490_583_792);
-    client.issue_token(&operator, &owned_lease, &TokenKind::Ownership, &0, &5, &129_635_787);
+    client.issue_token(
+        &operator,
+        &owned_lease,
+        &TokenKind::Days,
+        &7,
+        &2,
+        &16_609_796,
+    );
+    client.issue_token(
+        &operator,
+        &owned_lease,
+        &TokenKind::Days,
+        &7,
+        &4,
+        &490_583_792,
+    );
+    client.issue_token(
+        &operator,
+        &owned_lease,
+        &TokenKind::Ownership,
+        &0,
+        &5,
+        &129_635_787,
+    );
     assert_eq!(client.get_lease(&owned_lease).status, Status::Owned);
     assert_eq!(
         client.try_pay(&customer, &owned_lease, &1),
@@ -455,7 +488,10 @@ fn issue_days_token_updates_credit_and_records() {
     };
     assert_eq!(client.get_token(&lease_id, &1), record);
     assert_eq!(client.list_tokens(&lease_id), vec![&env, record.clone()]);
-    assert_eq!(client.try_get_token(&lease_id, &2), Err(Ok(Error::LeaseNotFound)));
+    assert_eq!(
+        client.try_get_token(&lease_id, &2),
+        Err(Ok(Error::LeaseNotFound))
+    );
     assert_eq!(usdc_balance(&env, &usdc, &contract_id), 0);
 }
 
@@ -576,11 +612,25 @@ fn issue_ownership_token_requires_full_payment_and_days_zero() {
     client.pay(&customer, &lease_id, &7);
 
     assert_eq!(
-        client.try_issue_token(&operator, &lease_id, &TokenKind::Ownership, &0, &1, &452_612_787),
+        client.try_issue_token(
+            &operator,
+            &lease_id,
+            &TokenKind::Ownership,
+            &0,
+            &1,
+            &452_612_787
+        ),
         Err(Ok(Error::NotFullyPaid))
     );
     assert_eq!(
-        client.try_issue_token(&operator, &lease_id, &TokenKind::Ownership, &1, &1, &452_612_787),
+        client.try_issue_token(
+            &operator,
+            &lease_id,
+            &TokenKind::Ownership,
+            &1,
+            &1,
+            &452_612_787
+        ),
         Err(Ok(Error::InvalidDays))
     );
     assert_eq!(client.get_lease(&lease_id).status, Status::Active);
@@ -588,15 +638,36 @@ fn issue_ownership_token_requires_full_payment_and_days_zero() {
 
     client.pay(&customer, &lease_id, &7);
     assert_eq!(
-        client.try_issue_token(&operator, &lease_id, &TokenKind::Ownership, &1, &1, &452_612_787),
+        client.try_issue_token(
+            &operator,
+            &lease_id,
+            &TokenKind::Ownership,
+            &1,
+            &1,
+            &452_612_787
+        ),
         Err(Ok(Error::InvalidDays))
     );
     assert_eq!(
-        client.try_issue_token(&operator, &lease_id, &TokenKind::Ownership, &0, &2, &452_612_787),
+        client.try_issue_token(
+            &operator,
+            &lease_id,
+            &TokenKind::Ownership,
+            &0,
+            &2,
+            &452_612_787
+        ),
         Err(Ok(Error::InvalidTokenCount))
     );
     assert_eq!(
-        client.try_issue_token(&operator, &lease_id, &TokenKind::Ownership, &0, &3, &452_612_787),
+        client.try_issue_token(
+            &operator,
+            &lease_id,
+            &TokenKind::Ownership,
+            &0,
+            &3,
+            &452_612_787
+        ),
         Err(Ok(Error::InvalidTokenCount))
     );
     assert_eq!(
@@ -670,7 +741,14 @@ fn issue_ownership_token_marks_lease_owned_and_blocks_later_actions() {
     client.pay(&customer, &lease_id, &7);
     client.issue_token(&operator, &lease_id, &TokenKind::Days, &7, &2, &16_609_796);
     client.issue_token(&operator, &lease_id, &TokenKind::Days, &7, &4, &490_583_792);
-    let seq = client.issue_token(&operator, &lease_id, &TokenKind::Ownership, &0, &5, &129_635_787);
+    let seq = client.issue_token(
+        &operator,
+        &lease_id,
+        &TokenKind::Ownership,
+        &0,
+        &5,
+        &129_635_787,
+    );
     assert_eq!(seq, 3);
     let lease = client.get_lease(&lease_id);
     assert_eq!(lease.status, Status::Owned);
@@ -727,8 +805,7 @@ fn issue_token_requires_operator_auth_and_equality() {
     assert!(client.list_tokens(&lease_id).is_empty());
 
     env.mock_auths(&[]);
-    let no_auth =
-        client.try_issue_token(&operator, &lease_id, &TokenKind::Days, &7, &2, &1);
+    let no_auth = client.try_issue_token(&operator, &lease_id, &TokenKind::Days, &7, &2, &1);
     assert!(no_auth.is_err());
     assert_eq!(client.get_lease(&lease_id).token_days, 0);
     assert!(client.list_tokens(&lease_id).is_empty());
@@ -847,7 +924,14 @@ fn counter_sequences_from_start_0_1_2() {
     let lease_start_1_check = create_lease(&env, &client, &operator, &customer, 5_000_000, 14, 1);
     client.pay(&customer, &lease_start_1_check, &7);
     assert_eq!(
-        client.try_issue_token(&operator, &lease_start_1_check, &TokenKind::Days, &1, &3, &13),
+        client.try_issue_token(
+            &operator,
+            &lease_start_1_check,
+            &TokenKind::Days,
+            &1,
+            &3,
+            &13
+        ),
         Err(Ok(Error::InvalidTokenCount))
     );
 }
@@ -1061,7 +1145,14 @@ fn demo_flow_invariant_and_zero_contract_balance() {
     assert_eq!(usdc_balance(&env, &usdc, &contract_id), 0);
 
     assert_eq!(
-        client.issue_token(&operator, &lease_id, &TokenKind::Ownership, &0, &5, &129_635_787),
+        client.issue_token(
+            &operator,
+            &lease_id,
+            &TokenKind::Ownership,
+            &0,
+            &5,
+            &129_635_787
+        ),
         3
     );
     let lease = client.get_lease(&lease_id);
@@ -1103,8 +1194,14 @@ fn views_return_not_found_for_unknown_lease_and_empty_lists() {
         client.try_cancel_lease(&operator, &42),
         Err(Ok(Error::LeaseNotFound))
     );
-    assert_eq!(client.list_operator_leases(&operator), Vec::<u64>::new(&env));
-    assert_eq!(client.list_customer_leases(&customer), Vec::<u64>::new(&env));
+    assert_eq!(
+        client.list_operator_leases(&operator),
+        Vec::<u64>::new(&env)
+    );
+    assert_eq!(
+        client.list_customer_leases(&customer),
+        Vec::<u64>::new(&env)
+    );
     assert_eq!(client.lease_count(), 0);
 }
 
