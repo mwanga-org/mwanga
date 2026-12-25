@@ -18,33 +18,34 @@ export function TokenCard({
 }) {
   const isOwnership = token.kind === "ownership" || token.value === 998;
   return (
-    <div className={`token-card ${isOwnership ? "token-card-owned" : ""}`}>
-      <div className="token-card-head">
+    <div className={`token-card ${isOwnership ? "is-owned" : ""}`}>
+      <div className="token-head">
         <div>
-          <div className="eyebrow">{heading}</div>
-          <div className="token-meta">
-            {isOwnership ? "Ownership · disable PAYGo" : `Days token · ${token.value} day${token.value === 1 ? "" : "s"}`}
+          <div className="token-name">{heading}</div>
+          <div className="token-kind">
+            {isOwnership
+              ? "Ownership, disables PAYGo"
+              : `Days token, ${token.value} day${token.value === 1 ? "" : "s"}`}
           </div>
         </div>
-        <div className="token-counts">
-          {typeof token.seq === "number" ? <span>seq {token.seq}</span> : null}
-          <span>count {token.count}</span>
-          <span>value {token.value}</span>
+        <div className="token-tags mono">
+          {typeof token.seq === "number" ? `seq ${token.seq}, ` : ""}count {token.count}, value{" "}
+          {token.value}
         </div>
       </div>
-      <div className="token-digits mono" aria-label={`9-digit token ${token.token}`}>
+      <div className="token-plate mono" aria-label={`9-digit token ${token.token}`}>
         {token.token}
       </div>
       <div className="token-foot">
         <span>{tokenKindLabel(token.kind)}</span>
         {token.txHash ? (
           <a
-            className="text-link"
+            className="link"
             href={stellarExpertTx(token.txHash)}
             target="_blank"
             rel="noreferrer"
           >
-            View issue tx ↗
+            View issue transaction ↗
           </a>
         ) : null}
       </div>

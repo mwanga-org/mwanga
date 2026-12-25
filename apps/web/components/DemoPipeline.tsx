@@ -8,7 +8,6 @@ import {
   formatClock,
   formatStepDuration,
   formatUtcTime,
-  shortAddress,
   stellarExpertTx,
 } from "@/lib/format";
 import { HealthCards } from "./HealthCards";
@@ -34,7 +33,7 @@ function statusIcon(status: DemoStepDto["status"]): string {
 
 function stepDetail(step: DemoStepDto): string {
   if (step.key === "create_lease" && typeof step.value === "number") {
-    return `lease #${step.value} · ${step.days ?? 14} days`;
+    return `lease #${step.value}, ${step.days ?? 14} days`;
   }
   if (step.key.startsWith("pay_") && typeof step.days === "number") {
     return `${step.days} days paid`;
@@ -43,9 +42,15 @@ function stepDetail(step: DemoStepDto): string {
     const parts: string[] = [];
     if (typeof step.value === "number") parts.push(`value ${step.value}`);
     if (typeof step.count === "number") parts.push(`count ${step.count}`);
-    return parts.join(" · ");
+    return parts.join(", ");
   }
   return "";
+}
+
+function runTone(status: "running" | "ok" | "failed"): string {
+  if (status === "ok") return "status-active";
+  if (status === "failed") return "status-cancelled";
+  return "status-owned";
 }
 
 export function DemoPipeline() {
@@ -125,23 +130,27 @@ export function DemoPipeline() {
             : state.health.lowFunds
               ? "demo paused: low test funds"
               : "";
-  const runDisabled = starting || !state?.hostedDemo || state?.active || cooldownRemaining > 0 || (state?.dailyRemaining ?? 0) <= 0 || Boolean(state?.health.lowFunds);
+  const runDisabled =
+    starting ||
+    !state?.hostedDemo ||
+    state?.active ||
+    cooldownRemaining > 0 ||
+    (state?.dailyRemaining ?? 0) <= 0 ||
+    Boolean(state?.health.lowFunds);
 
   return (
     <div className="stack-lg">
-      <div className="page-heading">
+      <div className="page-head">
         <div>
-          <div className="eyebrow">Hosted one-button demo</div>
-          <h1>Run the full 14-day lease</h1>
+          <h1>Run the 14-day lease</h1>
           <p className="lead">
-            One click runs six testnet transactions and three simulator entries: create lease, pay
-            7 days, issue token, enter token, pay 7 more, issue token, enter token, issue 998, enter
-            998. No wallet is needed.
+            One click creates the lease, pays twice, issues three tokens and enters them in the
+            simulator. No wallet is needed.
           </p>
         </div>
-        <div className="demo-run-box">
+        <div className="run-box">
           <button
-            className="btn btn-primary btn-large"
+            className="btn btn-primary btn-lg"
             type="button"
             onClick={() => void handleRun()}
             disabled={runDisabled}
@@ -151,7 +160,7 @@ export function DemoPipeline() {
           <div className="muted small">
             {disabledReason ||
               (state
-                ? `${state.dailyRemaining} run${state.dailyRemaining === 1 ? "" : "s"} left today · ${Math.round(state.cooldownMs / 1000)} s cooldown`
+                ? `${state.dailyRemaining} run${state.dailyRemaining === 1 ? "" : "s"} left today, ${Math.round(state.cooldownMs / 1000)} s cooldown`
                 : "Loading demo state…")}
           </div>
           {startError ? <div className="banner banner-error">{startError}</div> : null}
@@ -160,19 +169,18 @@ export function DemoPipeline() {
 
       {loadError ? <div className="banner banner-error">{loadError}</div> : null}
 
-      {state ? <HealthCards health={state.health} /> : loading ? <div className="card empty">Reading testnet health…</div> : null}
+      {state ? (
+        <HealthCards health={state.health} />
+      ) : loading ? (
+        <div className="panel empty">Reading testnet health…</div>
+      ) : null}
 
       <div className="demo-layout">
-        <section className="card pipeline-card">
-          <div className="card-head">
-            <div>
-              <div className="eyebrow">Run pipeline</div>
-              <h2 className="card-title">
-                {run ? `Run #${run.id}` : "No demo run yet"}
-              </h2>
-            </div>
+        <section className="panel">
+          <div className="panel-head">
+            <h2 className="panel-title">{run ? `Run #${run.id}` : "Pipeline"}</h2>
             {run ? (
-              <span className={`pill pill-${run.status === "ok" ? "active" : run.status === "failed" ? "cancelled" : "pending"}`}>
+              <span className={`status ${runTone(run.status)}`}>
                 {run.status === "ok" ? "Complete" : run.status === "failed" ? "Failed" : "Running"}
               </span>
             ) : null}
@@ -183,10 +191,10 @@ export function DemoPipeline() {
               <span>{formatUtcTime(run.at)}</span>
               {run.leaseId ? (
                 <>
-                  <Link className="text-link" href={`/pay/${run.leaseId}`}>
-                    Lease #{run.leaseId} pay page
+                  <Link className="link" href={`/pay/${run.leaseId}`}>
+                    Pay page for lease #{run.leaseId}
                   </Link>
-                  <Link className="text-link" href={`/simulator/${run.leaseId}`}>
+                  <Link className="link" href={`/simulator/${run.leaseId}`}>
                     Simulator
                   </Link>
                 </>
@@ -195,7 +203,8 @@ export function DemoPipeline() {
             </div>
           ) : (
             <p className="muted small">
-              Click <strong>Run full demo</strong> to create a fresh testnet lease and device.
+              No run yet. Click <strong>Run full demo</strong> to create a fresh testnet lease and
+              device.
             </p>
           )}
 
@@ -217,23 +226,23 @@ export function DemoPipeline() {
                       <span className="step-label">{step?.label ?? definition.label}</span>
                       {step?.finishedAt ? (
                         <span className="muted small">
-                          {formatClock(step.startedAt ?? step.finishedAt)} ·{" "}
+                          {formatClock(step.startedAt ?? step.finishedAt)},{" "}
                           {formatStepDuration(step.startedAt, step.finishedAt)}
                         </span>
                       ) : status === "running" ? (
-                        <span className="muted small">started {formatClock(step?.startedAt ?? Date.now())}</span>
+                        <span className="muted small">
+                          started {formatClock(step?.startedAt ?? Date.now())}
+                        </span>
                       ) : (
                         <span className="muted small">pending</span>
                       )}
                     </div>
                     <div className="step-meta">
                       {detailText ? <span>{detailText}</span> : null}
-                      {step?.token ? (
-                        <span className="mono step-token">{step.token}</span>
-                      ) : null}
+                      {step?.token ? <span className="mono step-token">{step.token}</span> : null}
                       {step?.txHash ? (
                         <a
-                          className="text-link small mono"
+                          className="link small mono"
                           href={stellarExpertTx(step.txHash)}
                           target="_blank"
                           rel="noreferrer"
@@ -251,27 +260,28 @@ export function DemoPipeline() {
         </section>
 
         <aside className="stack">
-          <section className="card sim-live-card">
-            <div className="card-head">
-              <div>
-                <div className="eyebrow">Live simulator card</div>
-                <h2 className="card-title">Simulated hardware</h2>
-              </div>
-              <span className="tag">official OpenPAYGO decoder</span>
+          <section className="panel">
+            <div className="panel-head">
+              <h2 className="panel-title">Live device</h2>
+              {run?.leaseId ? (
+                <Link className="link small" href={`/simulator/${run.leaseId}`}>
+                  Open simulator
+                </Link>
+              ) : null}
             </div>
             <p className="muted small">
               Simulated hardware — official OpenPAYGO decoder. Not a real device.
             </p>
             {state?.simulator ? (
               <>
-                <div className={`sim-live-state ${state.simulator.view.paygEnabled ? "" : "sim-owned"}`}>
-                  <div className="sim-big">
+                <div className={`device-plate ${state.simulator.view.paygEnabled ? "" : "is-owned"}`}>
+                  <div className="plate-state">
                     {state.simulator.view.paygEnabled ? "PAYGo on" : "PAYGo disabled"}
                   </div>
-                  <div className="muted small">
+                  <div className="plate-note">
                     {state.simulator.view.paygEnabled
-                      ? "Device is on and counting paid days."
-                      : "PAYGo disabled: device is owned."}
+                      ? "The device is on and counting paid days."
+                      : "Device is owned. No more tokens are needed."}
                   </div>
                 </div>
                 <dl className="sim-grid">
@@ -287,10 +297,6 @@ export function DemoPipeline() {
                     <dt>Accepted tokens</dt>
                     <dd>{state.simulator.enteredTokens.length}</dd>
                   </div>
-                  <div>
-                    <dt>PAYGo enabled</dt>
-                    <dd>{state.simulator.view.paygEnabled ? "Yes" : "No"}</dd>
-                  </div>
                 </dl>
                 {state.simulator.enteredTokens.length > 0 ? (
                   <div className="mini-tokens">
@@ -302,65 +308,40 @@ export function DemoPipeline() {
                     ))}
                   </div>
                 ) : null}
-                {run?.leaseId ? (
-                  <Link className="text-link" href={`/simulator/${run.leaseId}`}>
-                    Open the simulator page →
-                  </Link>
-                ) : null}
               </>
             ) : (
-              <p className="muted small">
-                The simulator card fills after a demo lease and device exist. The final state ends
-                with “PAYGo disabled”.
+              <p className="muted small" style={{ marginTop: 12 }}>
+                The simulator fills after a demo lease and device exist. A finished run ends with
+                PAYGo disabled.
               </p>
             )}
           </section>
 
-          <section className="card">
-            <div className="card-head">
-              <div>
-                <div className="eyebrow">Recent runs</div>
-                <h2 className="card-title">Last 10</h2>
-              </div>
+          <section className="panel">
+            <div className="panel-head">
+              <h2 className="panel-title">Recent runs</h2>
             </div>
             {!state || state.recent.length === 0 ? (
               <p className="muted small">No runs yet.</p>
             ) : (
-              <ul className="recent-runs">
+              <ul className="recent">
                 {state.recent.map((item) => (
                   <li key={item.id}>
-                    <div>
-                      <span className="strong">#{item.id}</span>{" "}
-                      <span className="muted small">{formatUtcTime(item.at)}</span>
-                    </div>
-                    <div className="recent-run-meta">
-                      <span className={`pill pill-small ${item.status === "ok" ? "pill-active" : item.status === "failed" ? "pill-cancelled" : "pill-pending"}`}>
-                        {item.status}
-                      </span>
-                      {item.leaseId ? (
-                        <Link className="text-link small" href={`/simulator/${item.leaseId}`}>
-                          lease #{item.leaseId}
-                        </Link>
-                      ) : null}
-                    </div>
+                    <span className="strong">#{item.id}</span>
+                    <span className="muted small">{formatUtcTime(item.at)}</span>
+                    <span className={`status ${runTone(item.status)}`}>
+                      {item.status === "ok" ? "Complete" : item.status === "failed" ? "Failed" : "Running"}
+                    </span>
+                    {item.leaseId ? (
+                      <Link className="link small" href={`/simulator/${item.leaseId}`}>
+                        Lease #{item.leaseId}
+                      </Link>
+                    ) : null}
                     {item.error ? <div className="step-error">{item.error}</div> : null}
                   </li>
                 ))}
               </ul>
             )}
-          </section>
-
-          <section className="card">
-            <div className="eyebrow">Who does what</div>
-            <p className="muted small">
-              Demo customer <span className="mono">{shortAddress(state?.health.demoCustomer.address ?? "", 5)}</span>{" "}
-              pays testnet USDC. The server operator key creates the lease and issues tokens. The
-              contract records paid days, counts and token digits.
-            </p>
-            <p className="muted small">
-              Each run uses a fresh device key and lease. Device test keys live only in the server
-              SQLite file. One run uses 7.00 {state?.health.asset.label ?? "testnet USDC"}.
-            </p>
           </section>
         </aside>
       </div>

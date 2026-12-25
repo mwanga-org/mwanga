@@ -490,7 +490,7 @@ Rules:
 
 | Route | Content |
 |---|---|
-| `/` | One-screen explanation, 3-step diagram (pay → token → device), links, "Open the demo" and "Operator console". Shows "Testnet — test funds only" and the asset label. |
+| `/` | Landing page: greeting heading, demo lease strip (14 days, price per day, total), "Run the 14-day demo" and "Open operator console" buttons, 3-step flow (pay, token, device), real vs simulated facts, prior-art and contract links. Shows "Testnet — test funds only" and the asset label. |
 | `/demo` | Hosted one-button demo. Health cards (operator USDC, demo customer USDC, contract status, asset). **Run full demo** button. Pipeline with the 9 steps (time, tx link, token digits). Live simulator card (days left, PAYGo on/off). Recent runs. |
 | `/operator` | Operator console (server demo operator key, labelled). Create-lease form (customer, serial, price/day, total days). Lease table: id, customer, paid/total days, untokenized credit, status, token count. Actions: "Issue token for N days", "Issue ownership token (998)" when eligible, "Open pay page", "Open simulator". |
 | `/pay/[leaseId]` | Customer pay page. Lease summary, paid/total days, remaining days, price/day. Buttons "Pay 1 day / 3 days / 7 days" (disabled if remaining < days; read-only with no wallet). Connect wallet (Stellar Wallets Kit). After payment: auto-issue days token (and the ownership token when the lease becomes fully paid); show both 9-digit tokens, counts, tx links and a link to the simulator. |

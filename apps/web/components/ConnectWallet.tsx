@@ -48,7 +48,7 @@ export function ConnectWallet({
         <span className="mono" title={address}>
           {shortAddress(address, 5)}
         </span>
-        <button className="btn btn-ghost btn-small" type="button" onClick={handleDisconnect} disabled={busy}>
+        <button className="btn btn-ghost btn-sm" type="button" onClick={handleDisconnect} disabled={busy}>
           Disconnect
         </button>
       </div>

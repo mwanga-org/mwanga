@@ -192,7 +192,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
   }
 
   if (loading) {
-    return <div className="card empty">Reading lease #{leaseId} from testnet…</div>;
+    return <div className="panel empty">Reading lease #{leaseId} from testnet…</div>;
   }
 
   if (loadError || !detail) {
@@ -219,13 +219,15 @@ export function PayClient({ leaseId }: { leaseId: number }) {
 
   return (
     <div className="stack-lg">
-      <div className="page-heading">
+      <div className="page-head">
         <div>
-          <div className="eyebrow">Customer pay page</div>
-          <h1>Pay for lease #{leaseId}</h1>
+          <div className="page-title-row">
+            <h1>Lease #{leaseId}</h1>
+            <span className={`status status-${lease.status}`}>{statusLabel(lease.status)}</span>
+          </div>
           <p className="lead">
-            Pay {detail.assetLabel} for 1, 3 or 7 days. Get a real 9-digit OpenPAYGO token right
-            after payment.
+            Pay {detail.assetLabel} for 1, 3 or 7 days. A 9-digit OpenPAYGO token arrives when the
+            payment confirms.
           </p>
         </div>
         <div className="wallet-bar">
@@ -253,7 +255,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
       <div className="pay-layout">
         <div className="stack">
           <LeaseSummary lease={lease} assetLabel={detail.assetLabel} />
-          <section className="card">
+          <section className="panel">
             <PayButtons
               lease={lease}
               assetLabel={detail.assetLabel}
@@ -271,7 +273,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
             <div className="banner banner-ok">
               Payment confirmed:{" "}
               <a
-                className="text-link mono"
+                className="mono link"
                 href={stellarExpertTx(payHash)}
                 target="_blank"
                 rel="noreferrer"
@@ -291,20 +293,15 @@ export function PayClient({ leaseId }: { leaseId: number }) {
                 />
               ))}
               <Link className="btn btn-primary" href={`/simulator/${leaseId}`}>
-                Open simulator and enter the token
+                Open device simulator
               </Link>
             </div>
           ) : null}
 
-          <section className="card">
-            <div className="card-head">
-              <div>
-                <div className="eyebrow">On-chain tokens</div>
-                <h2 className="card-title">
-                  {chainTokenCards.length} issued
-                </h2>
-              </div>
-              <span className={`pill pill-${lease.status}`}>{statusLabel(lease.status)}</span>
+          <section className="panel">
+            <div className="panel-head">
+              <h2 className="panel-title">Tokens on-chain</h2>
+              <span className="muted small">{chainTokenCards.length} issued</span>
             </div>
             {chainTokenCards.length === 0 ? (
               <p className="muted small">No tokens have been issued for this lease yet.</p>
@@ -313,7 +310,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
                 {chainTokenCards.map((token) => (
                   <TokenCard
                     key={`${token.seq}-${token.token}`}
-                    heading={`Token seq ${token.seq}`}
+                    heading={`Token ${token.seq}`}
                     token={token}
                   />
                 ))}
@@ -321,27 +318,25 @@ export function PayClient({ leaseId }: { leaseId: number }) {
             )}
           </section>
 
-          <section className="card links-card">
-            <div className="eyebrow">Next steps</div>
-            <Link className="text-link" href={`/simulator/${leaseId}`}>
-              Open the device simulator →
+          <section className="panel links">
+            <Link className="link" href={`/simulator/${leaseId}`}>
+              Device simulator
             </Link>
-            <Link className="text-link" href="/operator">
-              Operator console →
+            <Link className="link" href="/operator">
+              Operator console
             </Link>
-            <a
-              className="text-link"
-              href={detail.links.contract}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <a className="link" href={detail.links.contract} target="_blank" rel="noreferrer">
               Contract on Stellar Expert ↗
             </a>
             {lease.status === "owned" ? (
-              <div className="notice notice-ok">Owned — no more payments. PAYGo turns off after the 998 token is entered.</div>
+              <div className="notice notice-ok">
+                Owned, no more payments. PAYGo turns off after the 998 token is entered.
+              </div>
             ) : null}
             {lease.status === "cancelled" ? (
-              <div className="notice notice-warn">This lease is cancelled. No payments or tokens are accepted.</div>
+              <div className="notice notice-warn">
+                This lease is cancelled. No payments or tokens are accepted.
+              </div>
             ) : null}
           </section>
         </aside>

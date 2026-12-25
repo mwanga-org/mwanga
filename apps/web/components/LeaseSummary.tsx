@@ -1,5 +1,5 @@
 import type { LeaseDto } from "@/lib/api";
-import { formatAmount7, formatUtcTime, statusLabel, statusMessage } from "@/lib/format";
+import { formatAmount7, formatUtcTime } from "@/lib/format";
 
 export function LeaseSummary({
   lease,
@@ -10,18 +10,26 @@ export function LeaseSummary({
 }) {
   const remaining = Math.max(0, lease.totalDays - lease.paidDays);
   const credit = lease.paidDays - lease.tokenDays;
-  const percent = lease.totalDays > 0 ? Math.min(100, Math.round((lease.paidDays / lease.totalDays) * 100)) : 0;
+  const percent =
+    lease.totalDays > 0 ? Math.min(100, Math.round((lease.paidDays / lease.totalDays) * 100)) : 0;
   return (
-    <section className="card lease-summary" aria-label="Lease summary">
-      <div className="card-head">
+    <section className="panel" aria-label="Lease summary">
+      <div className="panel-head">
         <div>
-          <div className="eyebrow">Lease #{lease.id}</div>
-          <h2 className="card-title">{statusMessage(lease.status, lease.id)}</h2>
+          <h2 className="panel-title">Lease summary</h2>
+          <div className="muted small">Started {formatUtcTime(lease.createdAt)}</div>
         </div>
-        <span className={`pill pill-${lease.status}`}>{statusLabel(lease.status)}</span>
       </div>
 
-      <div className="progress" aria-label={`${lease.paidDays} of ${lease.totalDays} days paid`}>
+      <div
+        className="progress"
+        role="progressbar"
+        aria-label="Lease progress"
+        aria-valuemin={0}
+        aria-valuemax={lease.totalDays}
+        aria-valuenow={lease.paidDays}
+        aria-valuetext={`${lease.paidDays} of ${lease.totalDays} days paid`}
+      >
         <div className="progress-bar" style={{ width: `${percent}%` }} />
       </div>
       <div className="progress-caption">
@@ -41,7 +49,7 @@ export function LeaseSummary({
           </dd>
         </div>
         <div>
-          <dt>Total lease value</dt>
+          <dt>Lease value</dt>
           <dd>
             {formatAmount7(BigInt(lease.pricePerDay7) * BigInt(lease.totalDays))} {assetLabel}
           </dd>
@@ -55,13 +63,13 @@ export function LeaseSummary({
           <dd>{credit > 0 ? `${credit} day${credit === 1 ? "" : "s"}` : "None"}</dd>
         </div>
         <div>
-          <dt>Customer (payer)</dt>
+          <dt>Customer</dt>
           <dd className="mono" title={lease.customer}>
             {lease.customer}
           </dd>
         </div>
         <div>
-          <dt>Operator (receiver)</dt>
+          <dt>Operator</dt>
           <dd className="mono" title={lease.operator}>
             {lease.operator}
           </dd>
@@ -75,15 +83,14 @@ export function LeaseSummary({
         <div>
           <dt>Last token count</dt>
           <dd>
-            {lease.lastTokenCount} · {lease.tokenSeq} token{lease.tokenSeq === 1 ? "" : "s"} on-chain
+            {lease.lastTokenCount}, {lease.tokenSeq} token{lease.tokenSeq === 1 ? "" : "s"} issued
           </dd>
         </div>
       </dl>
-      <div className="notice notice-info">
-        Payments go directly from the customer wallet to the operator. Check the receiver in your
+      <div className="notice">
+        Payments go straight from the customer wallet to the operator. Check the receiver in your
         wallet before you sign. The contract holds no funds.
       </div>
-      <div className="fineprint">Created {formatUtcTime(lease.createdAt)}</div>
     </section>
   );
 }

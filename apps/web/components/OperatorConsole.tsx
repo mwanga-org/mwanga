@@ -80,28 +80,22 @@ export function OperatorConsole({
 
   return (
     <div className="stack-lg">
-      <div className="page-heading">
+      <div className="page-head">
         <div>
-          <div className="eyebrow">Operator console</div>
-          <h1>Leases and tokens</h1>
-          <p className="lead">
-            Create a lease, watch paid days and issue OpenPAYGO tokens from the server operator key.
-          </p>
+          <h1>Operator console</h1>
+          <p className="lead">Create a lease, track paid days and issue OpenPAYGO tokens.</p>
         </div>
-        <div className="notice notice-info operator-key-note">
+        <div className="notice key-note">
           Demo operator key is held by the server. A real operator runs its own server and key.
         </div>
       </div>
 
       <CreateLeaseForm defaultCustomer={demoCustomer} assetLabel={assetLabel} onCreated={handleCreated} />
 
-      <section className="card table-card">
-        <div className="card-head">
-          <div>
-            <div className="eyebrow">Operator leases</div>
-            <h2 className="card-title">Lease ledger</h2>
-          </div>
-          <button className="btn btn-secondary btn-small" type="button" onClick={() => void refresh()}>
+      <section className="panel table-panel">
+        <div className="panel-head">
+          <h2 className="panel-title">Lease ledger</h2>
+          <button className="btn btn-secondary btn-sm" type="button" onClick={() => void refresh()}>
             Refresh from chain
           </button>
         </div>
@@ -120,7 +114,7 @@ export function OperatorConsole({
           <div className="empty">No leases yet. Create one above.</div>
         ) : (
           <div className="table-wrap">
-            <table className="lease-table">
+            <table className="ledger">
               <thead>
                 <tr>
                   <th>Lease</th>
@@ -144,7 +138,7 @@ export function OperatorConsole({
                       <td>
                         <div className="strong">#{item.id}</div>
                         <div className="muted small">
-                          {formatAmount7(item.pricePerDay7)} {assetLabel}/day
+                          {formatAmount7(item.pricePerDay7)} {assetLabel} per day
                         </div>
                       </td>
                       <td>
@@ -168,9 +162,7 @@ export function OperatorConsole({
                             <div className="strong">
                               {lease.paidDays} / {lease.totalDays}
                             </div>
-                            <div className="muted small">
-                              {lease.tokenDays} token days
-                            </div>
+                            <div className="muted small">{lease.tokenDays} token days</div>
                           </>
                         ) : (
                           <span className="muted">— / {item.totalDays}</span>
@@ -179,10 +171,12 @@ export function OperatorConsole({
                       <td>{lease ? `${item.credit} day${item.credit === 1 ? "" : "s"}` : "—"}</td>
                       <td>
                         {lease ? (
-                          <span className={`pill pill-${lease.status}`}>{statusLabel(lease.status)}</span>
+                          <span className={`status status-${lease.status}`}>
+                            {statusLabel(lease.status)}
+                          </span>
                         ) : (
                           <>
-                            <span className="pill pill-warn">Chain unavailable</span>
+                            <span className="status status-cancelled">Chain unavailable</span>
                             <div className="muted small">{item.chainError}</div>
                           </>
                         )}
@@ -194,11 +188,11 @@ export function OperatorConsole({
                               <div
                                 key={token.seq}
                                 className="mini-token-row"
-                                title={`${tokenKindLabel(token.kind)} · value ${token.value} · count ${token.count}`}
+                                title={`${tokenKindLabel(token.kind)}, value ${token.value}, count ${token.count}`}
                               >
                                 <span className="mono mini-token">{token.token}</span>
                                 <span className="muted small">
-                                  {token.kind === "ownership" ? "998" : `${token.value}d`} · c{token.count}
+                                  {token.kind === "ownership" ? "998" : `${token.value}d`}, c{token.count}
                                 </span>
                               </div>
                             ))}
@@ -209,15 +203,15 @@ export function OperatorConsole({
                       </td>
                       <td>
                         <div className="row-actions">
-                          <Link className="btn btn-ghost btn-small" href={item.links.pay}>
+                          <Link className="btn btn-ghost btn-sm" href={item.links.pay}>
                             Pay page
                           </Link>
-                          <Link className="btn btn-ghost btn-small" href={item.links.simulator}>
+                          <Link className="btn btn-ghost btn-sm" href={item.links.simulator}>
                             Simulator
                           </Link>
                           {canDays ? (
                             <button
-                              className="btn btn-primary btn-small"
+                              className="btn btn-primary btn-sm"
                               type="button"
                               disabled={issuing !== null || !item.device}
                               onClick={() => void handleIssue(item, "days")}
@@ -230,7 +224,7 @@ export function OperatorConsole({
                           ) : null}
                           {canOwn ? (
                             <button
-                              className="btn btn-secondary btn-small"
+                              className="btn btn-secondary btn-sm"
                               type="button"
                               disabled={issuing !== null || !item.device}
                               onClick={() => void handleIssue(item, "ownership")}
@@ -242,8 +236,12 @@ export function OperatorConsole({
                             </button>
                           ) : null}
                           {rowBusy ? <span className="muted small">Confirming on testnet…</span> : null}
-                          {lease && lease.status === "active" && item.canIssueDays.reason === "credit_too_large" ? (
-                            <span className="muted small">Credit is over 995 days; issue in batches.</span>
+                          {lease &&
+                          lease.status === "active" &&
+                          item.canIssueDays.reason === "credit_too_large" ? (
+                            <span className="muted small">
+                              Credit is over 995 days; issue in batches.
+                            </span>
                           ) : null}
                         </div>
                       </td>
