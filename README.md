@@ -41,7 +41,7 @@ Customer  --enter token-->  Device simulator (official OpenPAYGO Meter decoder)
 
 The contract checks credit, status, parity and count order. It cannot check token digits because the device key is not on-chain. The device checks the digits.
 
-Pages: `/` overview, `/demo` hosted pipeline and live simulator card, `/operator` operator console, `/pay/[leaseId]` customer pay page, `/simulator/[leaseId]` simulated device. Every page shows the testnet banner.
+Pages: `/` landing (greeting, demo lease strip, 3-step flow, real vs simulated facts, demo and operator links), `/demo` hosted pipeline and live simulator card, `/operator` operator console, `/pay/[leaseId]` customer pay page, `/simulator/[leaseId]` simulated device. Every page shows the testnet banner.
 
 ## How to run
 
@@ -203,5 +203,7 @@ The trust model, threat notes, key handling, contract guarantees and known limit
 ## License
 
 Mwanga code is released under the [MIT License](LICENSE). Copyright (c) 2026 Mwanga contributors.
+
+The web app bundles Bricolage Grotesque and Instrument Sans under the SIL Open Font License; the license files are in `apps/web/app/fonts/`.
 
 OpenPAYGO libraries and test vectors are Apache-2.0. The source, upstream commit and Apache-2.0 notice for the vendored `sample_tokens.json` corpus are preserved in [`packages/sdk/src/vectors/NOTICE`](packages/sdk/src/vectors/NOTICE). `openpayg-token-node@1.0.0` is used as a dependency under Apache-2.0 and is not vendored in this repository.

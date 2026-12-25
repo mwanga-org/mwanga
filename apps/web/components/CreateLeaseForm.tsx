@@ -45,17 +45,10 @@ export function CreateLeaseForm({
   }
 
   return (
-    <form className="card form-card" onSubmit={handleSubmit}>
-      <div className="card-head">
-        <div>
-          <div className="eyebrow">New lease</div>
-          <h2 className="card-title">Create a lease</h2>
-        </div>
-        <span className="tag">server operator key</span>
-      </div>
+    <form className="panel" onSubmit={handleSubmit}>
+      <h2 className="panel-title">Create a lease</h2>
       <p className="muted small">
-        The server creates a fresh test device key, stores it off-chain, and writes the lease to the
-        deployed contract. The device key is never returned.
+        The server creates a test device key, stores it off-chain and never returns it.
       </p>
       <div className="form-grid">
         <label className="field field-wide">
@@ -105,13 +98,14 @@ export function CreateLeaseForm({
       {created ? (
         <div className="banner banner-ok">
           Lease #{created.leaseId} created.{" "}
-          <Link className="text-link" href={created.payUrl}>
+          <Link className="link" href={created.payUrl}>
             Open pay page
           </Link>{" "}
-          ·{" "}
-          <Link className="text-link" href={created.simUrl}>
-            Open simulator
+          or{" "}
+          <Link className="link" href={created.simUrl}>
+            open simulator
           </Link>
+          .
         </div>
       ) : null}
       <div className="form-actions">

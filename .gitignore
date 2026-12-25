@@ -6,3 +6,7 @@ node_modules/
 target/
 .next/
 *.tsbuildinfo
+
+# Local agent tooling (skills, lockfile)
+.claude/
+skills-lock.json

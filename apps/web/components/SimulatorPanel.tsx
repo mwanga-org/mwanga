@@ -68,7 +68,7 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
   }
 
   if (loading) {
-    return <div className="card empty">Rebuilding the simulated device…</div>;
+    return <div className="panel empty">Rebuilding the simulated device…</div>;
   }
 
   if (loadError || !data) {
@@ -97,33 +97,32 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
 
   return (
     <div className="stack-lg">
-      <div className="page-heading">
+      <div className="page-head">
         <div>
-          <div className="eyebrow">Device simulator · lease #{leaseId}</div>
-          <h1>Simulated hardware — official OpenPAYGO decoder.</h1>
-          <p className="lead">
-            Enter the 9-digit token from your operator. The official OpenPAYGO Meter decodes it
-            locally, the same way an OpenPAYGO device would.
+          <h1>Device simulator</h1>
+          <p className="required">
+            Simulated hardware — official OpenPAYGO decoder. Not a real device.
           </p>
-        </div>
-        <div className="sim-device-tag">
-          <span className="sim-device-dot" aria-hidden="true" />
-          <div>
-            <div className="strong">Simulated hardware</div>
-            <div className="muted small">Official OpenPAYGO decoder</div>
-          </div>
+          <p className="lead">
+            Lease #{leaseId}. Enter the 9-digit token from the operator. The official OpenPAYGO
+            Meter decodes it the same way a device would.
+          </p>
         </div>
       </div>
 
       <div className="sim-layout">
-        <section className={`card sim-status-card ${view.paygEnabled ? "" : "sim-owned"}`}>
-          <div className="eyebrow">Device state</div>
-          <div className="sim-big">{view.paygEnabled ? "PAYGo on" : "PAYGo disabled"}</div>
-          <p className="muted">
-            {view.paygEnabled
-              ? "The device stays on while paid days remain. Enter a new token to add more days."
-              : "PAYGo disabled: device is owned. No more tokens are needed."}
-          </p>
+        <section className="panel">
+          <div className="panel-head">
+            <h2 className="panel-title">Device state</h2>
+          </div>
+          <div className={`device-plate ${view.paygEnabled ? "" : "is-owned"}`}>
+            <div className="plate-state">{view.paygEnabled ? "PAYGo on" : "PAYGo disabled"}</div>
+            <div className="plate-note">
+              {view.paygEnabled
+                ? "The device stays on while paid days remain. Enter a new token to add days."
+                : "Device is owned. No more tokens are needed."}
+            </div>
+          </div>
           <dl className="sim-grid">
             <div>
               <dt>Days left</dt>
@@ -134,28 +133,17 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
               <dd>{view.lastCount}</dd>
             </div>
             <div>
-              <dt>PAYGo enabled</dt>
-              <dd>{view.paygEnabled ? "Yes" : "No — owned"}</dd>
-            </div>
-            <div>
               <dt>Used counts</dt>
               <dd className="mono">
                 {view.usedCounts.length > 0 ? view.usedCounts.join(", ") : "None"}
               </dd>
             </div>
           </dl>
-          {!view.paygEnabled ? (
-            <div className="notice notice-ok">PAYGo disabled: device is owned.</div>
-          ) : null}
         </section>
 
-        <section className="card sim-entry-card">
-          <div className="card-head">
-            <div>
-              <div className="eyebrow">Enter token</div>
-              <h2 className="card-title">9-digit keypad</h2>
-            </div>
-            <span className="tag">official decoder</span>
+        <section className="panel sim-entry">
+          <div className="panel-head">
+            <h2 className="panel-title">Enter token</h2>
           </div>
           <form onSubmit={handleSubmit}>
             <label className="field">
@@ -180,14 +168,24 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
                   className={`keypad-key ${key === "clear" || key === "del" ? "keypad-fn" : ""}`}
                   onClick={() => pressKey(key)}
                   disabled={submitting}
-                  aria-label={key === "clear" ? "Clear token" : key === "del" ? "Delete last digit" : `Digit ${key}`}
+                  aria-label={
+                    key === "clear"
+                      ? "Clear token"
+                      : key === "del"
+                        ? "Delete last digit"
+                        : `Digit ${key}`
+                  }
                 >
                   {key === "clear" ? "Clear" : key === "del" ? "Del" : key}
                 </button>
               ))}
             </div>
             {submitError ? <div className="banner banner-error">{submitError}</div> : null}
-            <button className="btn btn-primary btn-block" type="submit" disabled={submitting || token.length !== 9}>
+            <button
+              className="btn btn-primary btn-block"
+              type="submit"
+              disabled={submitting || token.length !== 9}
+            >
               {submitting ? "Decoding token…" : "Enter token"}
             </button>
           </form>
@@ -195,12 +193,15 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
           <div className="sim-result" aria-live="polite">
             {!result ? (
               <p className="muted small">
-                No token entered yet. Valid tokens are stored in this device's accepted history.
+                No token entered yet. Accepted tokens are stored in this device&apos;s history.
               </p>
             ) : accepted ? (
               <div className="banner banner-ok">
                 <strong>Token accepted.</strong> Value {view.value} ({tokenTypeLabel(view.type)}),
-                count {view.count}. {view.value === 998 ? "PAYGo is now disabled." : `${view.daysLeft.toFixed(2)} days on the device.`}
+                count {view.count}.{" "}
+                {view.value === 998
+                  ? "PAYGo is now disabled."
+                  : `${view.daysLeft.toFixed(2)} days on the device.`}
               </div>
             ) : used ? (
               <div className="banner banner-warn">
@@ -219,12 +220,9 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
       </div>
 
       <div className="sim-lower">
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <div className="eyebrow">Accepted history</div>
-              <h2 className="card-title">Tokens entered on this device</h2>
-            </div>
+        <section className="panel">
+          <div className="panel-head">
+            <h2 className="panel-title">Accepted tokens</h2>
             <span className="muted small">{data.enteredTokens.length} accepted</span>
           </div>
           {data.enteredTokens.length === 0 ? (
@@ -240,26 +238,23 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
             </ol>
           )}
           <p className="muted small">
-            Only accepted tokens are stored. Used and invalid tokens add no days and are not stored.
+            Only accepted tokens are stored. Used and invalid tokens add no days.
           </p>
         </section>
 
-        <section className="card links-card">
-          <div className="eyebrow">How this works</div>
+        <section className="panel links">
           <p className="muted small">
-            This is a stand-in for hardware, not a real device. The server rebuilds the OpenPAYGO
-            Meter from the stored test device key and replays accepted tokens in order. The device
-            key never appears in this page or in an API response.
+            The server rebuilds the OpenPAYGO Meter from the test device key and replays accepted
+            tokens in order. The device key never appears on this page or in an API response.
           </p>
           <p className="muted small">
             The waiting period after an invalid token lives in server memory and resets on restart.
-            Days count from the rebuild time; counts, replay rejection and PAYGo state are exact.
           </p>
-          <Link className="text-link" href={`/pay/${leaseId}`}>
-            Open the pay page →
+          <Link className="link" href={`/pay/${leaseId}`}>
+            Pay page
           </Link>
-          <Link className="text-link" href="/operator">
-            Operator console →
+          <Link className="link" href="/operator">
+            Operator console
           </Link>
         </section>
       </div>

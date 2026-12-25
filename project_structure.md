@@ -65,7 +65,7 @@ mwanga/
 │       ├── postcss.config.mjs
 │       ├── app/
 │       │   ├── layout.tsx
-│       │   ├── page.tsx           # landing: what, who, 3 steps, links
+│       │   ├── page.tsx           # landing: greeting, demo lease strip, 3-step flow, real vs simulated, links
 │       │   ├── globals.css
 │       │   ├── demo/page.tsx      # hosted one-button demo + pipeline + simulator card
 │       │   ├── operator/page.tsx  # operator console
