@@ -860,3 +860,13 @@ Lease #27: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
 - Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
 - Device row (seed): PASS — 8 device row(s); device key present (not shown; encrypted at rest: yes)
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+
+
+## 2026-12-26 — Hosted Railway deploy run and access checks
+
+- Deployed commit `13e47e5` to Railway service `web` (deployment `21eb7004-7d2f-4d54-bbc6-49218613da18`, status `SUCCESS`).
+- Hosted `GET /api/health`: 200, `ok: true`, no `secrets` field; response has security headers (`x-frame-options`, `x-content-type-options`, `referrer-policy`, `permissions-policy`, HSTS).
+- Hosted `GET /api/leases`: public view hides all device rows (4 leases, all `device: null`); with operator key shows 4 device rows; wrong or missing operator key gives 401. `POST /api/leases` without key gives 401; with key and bad input gives 400. `POST /api/leases/27/issue` without proof gives 401.
+- Hosted browser demo Run #4 (lease #29) completed in 27.3 s: 6 testnet transactions, tokens `617351759` (7d, count 2), `961223759` (7d, count 4), `632318750` (998, count 5); simulator shows 14.00 days left and PAYGo disabled. Daily remaining count dropped to 4 for the run IP.
+- Tx: `29ae9a7b64daedd5d3631bfa5eb233b7351153162ab8c012e48f9207ca37ed69`, `d3bb6eaa3e3efdab8d0efcdc9696131b47d43dd5e2bcede30be3dd50849e49e1`, `3261b2cfbb17fb13880470c478bfda5fc30be66731658f341402b4d3cf79f1f0`, `076500cf7efdf9aed28453e71586a4ae25d589fbf4d01a91c069948968edc879`, `0fbf88ac7b025712eb9b463ef44c229f2d0f1c631b2162f3a2fe408bbcc32981`, `bbcacea96eb37ad6e5180e60023d5d86d7abf0b5d87ddf8e8299f55afcf6888d`.
+- Testnet only; testnet USDC has no value. The live contract was not redeployed with the new view TTL and index cap changes.
