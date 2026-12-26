@@ -767,3 +767,96 @@ Lease #20: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
 - Device row (seed): PASS — 8 device row(s); device key present (not shown)
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
 - Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+
+
+## 2026-12-26 16:44:54 UTC — Step 5: doctor health check
+
+- Result: 10 pass, 0 warn, 0 fail.
+- Deployment JSON: PASS — testnet; contract CCFUXF…55LZCK; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 22.00 USDC; operator 28.00 USDC
+- Operator XLM: PASS — 9997.4784306 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.6001858 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Device row (seed): PASS — 8 device row(s); device key present (not shown)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+
+
+## 2026-12-26 16:47:17 UTC — Step 5: e2e testnet flow (leases #27, #28)
+
+Fresh run using operator `GCPBJUL44ZCJAO5G4RQXIIWXAWWIZRM67DVLCX2F2HVDLTEXD7AHLHLH` and demo customer `GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS`; fresh device serial `MWANGA-E2E-1798303536735-5696B7`; `device_hash = SHA-256(serial) = fc35631a6061930c5565336f4dfad0220ff2760ae0aaa77da20dd5d6b993b777`; device key never printed or stored in this file.
+Lease #27: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total paid 14 days (7.00 USDC).
+
+| Step | Tx hash | Result / proves |
+|---|---|---|
+| create_lease | `8c8d0d5b391c179b3b8929b832a0e10dbd36855c20184ffd2cee4857c1c6db34` | lease #27; Active; paid_days 0; token_days 0; total_days 14; start_count 0 |
+| pay 7 days | `35a25142cb15a71a97aa48dbcfcf462d7772fd8476e5bbb553cbc18023443570` | returned 35000000 raw; paid_days 7; operator 28.00 → 31.50; customer 22.00 → 18.50; contract USDC 0 |
+| issue_token Days 7 (first) | `128bc45adc675071459339496ddb03e331c8a70c9b39fd4a613977ea2fc0be50` | seq 1; token 723181345; count 2 (even, jump 0→2); value 7; token_days 7; last_token_count 2 |
+| pay 7 more days | `3aa8279037821779dc1d19e868a5e14037cabf76f151efaf7bbf880b95a155d2` | returned 35000000 raw; paid_days 14; operator 31.50 → 35.00; customer 18.50 → 15.00; contract USDC 0 |
+| issue_token Days 7 (second) | `c3692735d2eba3c9e6332725a6b41feb9ac401bd84130d20b159fb92c0652f3c` | seq 2; token 293849345; count 4 (even, jump 2→4); value 7; token_days 14; last_token_count 4 |
+| issue_token Ownership | `fd1e466fb057c23926743e0465f67825193f74dbc65dcf21bcc66b4b0f988df0` | seq 3; token 015154336; count 5 (odd, jump 4→5); value 998; status Owned; token_days 14 = paid_days 14 = total_days 14 |
+| create_lease (cancel test) | `70c1daf35d57dad64485dd61d3fb09f4b729ea056641d0297417ee6ef7bc0b03` | lease #28; Active; paid_days 0; total_days 14 |
+| cancel_lease | `8bd72e0688069d143eaead3b8eda0a896f12104aeb75c84cc0b457f7e00e192a` | lease #28 cancelled |
+
+- Tx links:
+  - create_lease: https://stellar.expert/explorer/testnet/tx/8c8d0d5b391c179b3b8929b832a0e10dbd36855c20184ffd2cee4857c1c6db34
+  - pay 7 days: https://stellar.expert/explorer/testnet/tx/35a25142cb15a71a97aa48dbcfcf462d7772fd8476e5bbb553cbc18023443570
+  - issue_token Days 7 (first): https://stellar.expert/explorer/testnet/tx/128bc45adc675071459339496ddb03e331c8a70c9b39fd4a613977ea2fc0be50
+  - pay 7 more days: https://stellar.expert/explorer/testnet/tx/3aa8279037821779dc1d19e868a5e14037cabf76f151efaf7bbf880b95a155d2
+  - issue_token Days 7 (second): https://stellar.expert/explorer/testnet/tx/c3692735d2eba3c9e6332725a6b41feb9ac401bd84130d20b159fb92c0652f3c
+  - issue_token Ownership: https://stellar.expert/explorer/testnet/tx/fd1e466fb057c23926743e0465f67825193f74dbc65dcf21bcc66b4b0f988df0
+  - create_lease (cancel test): https://stellar.expert/explorer/testnet/tx/70c1daf35d57dad64485dd61d3fb09f4b729ea056641d0297417ee6ef7bc0b03
+  - cancel_lease: https://stellar.expert/explorer/testnet/tx/8bd72e0688069d143eaead3b8eda0a896f12104aeb75c84cc0b457f7e00e192a
+
+- Simulator enter `723181345`: **accepted**; value 7, count 2, type 2; PAYGo on; daysLeft ≈ 7.
+- Simulator replay `723181345`: **used**; value -2, count null; meter count unchanged (2); expiration unchanged (no extra days).
+- Simulator enter `293849345`: **accepted**; value 7, count 4, type 2; PAYGo on; daysLeft ≈ 14.
+- Simulator enter `015154336`: **accepted**; value 998, count 5, type 1; `paygEnabled = false`; device owned.
+
+### Negative checks (simulation only, no fees)
+
+| Negative check | Result | How |
+|---|---|---|
+| wrong customer pay (operator as source): NotCustomer | `pay` simulation |
+| wrong operator issue_token (customer as source): NotOperator | `issue_token` simulation |
+| days token count + 3: InvalidTokenCount | `issue_token` simulation |
+| ownership before full payment: NotFullyPaid | `issue_token` simulation |
+| cancel after one payment: LeaseHasPayments | `cancel_lease` simulation |
+| overpay after full payment: ExceedsLease | `pay` simulation |
+| pay after Owned: LeaseNotActive | `pay` simulation |
+| issue_token after Owned: LeaseNotActive | `issue_token` simulation |
+| pay after cancel: LeaseNotActive | `pay` simulation on cancelled lease #28 |
+
+### Simulator and balances
+
+- Official OpenPAYGO `Meter` final state: `paygEnabled = false`, `lastCount = 5`, entered final token 998.
+- Balances: operator USDC 28.00 → 35.00 (+7.00); demo customer USDC 22.00 → 15.00 (-7.00); contract USDC 0 before, after each payment, and final.
+- Lease #27: status Owned; paid_days 14; token_days 14; last_token_count 5; token_seq 3; on-chain token records: 3 (`723181345` value 7 count 2; `293849345` value 7 count 4; `015154336` value 998 count 5).
+- Lease #28: Active → Cancelled; simulated `pay` returned `LeaseNotActive`. `lease_count`: 26 → 28.
+- What this proves: fresh leases and devices on testnet; customer-signed pay moves testnet USDC directly to the operator with contract balance 0; operator-signed days and ownership tokens follow count/parity rules; the official OpenPAYGO Meter accepts them, rejects replay, and disables PAYGo on 998; the contract enforces all negative rules in simulation.
+- Limits: the simulator is simulated hardware using the official OpenPAYGO decoder, not a hardware test. The contract does not verify token digits. Testnet only; testnet USDC has no value.
+
+
+## 2026-12-26 16:48:01 UTC — Step 5: fund demo customer USDC from operator
+
+- Top-up from operator to demo customer: `b9db5c976e3e7d48e343ca5907bb4e93ffdc75ca586c3c1dc0c1e6202f72b5c5` (https://stellar.expert/explorer/testnet/tx/b9db5c976e3e7d48e343ca5907bb4e93ffdc75ca586c3c1dc0c1e6202f72b5c5).
+- Demo customer USDC: 15.00 → 50.00; operator USDC: 35.00 → 0.00; target 50.00.
+- XLM: operator 9997.3717923, demo customer 9975.5972942.
+- Testnet only; testnet USDC has no value.
+
+
+## 2026-12-26 16:48:18 UTC — Step 5: doctor health check
+
+- Result: 10 pass, 0 warn, 0 fail.
+- Deployment JSON: PASS — testnet; contract CCFUXF…55LZCK; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 50.00 USDC; operator 0.00 USDC
+- Operator XLM: PASS — 9997.3717923 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5972942 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Device row (seed): PASS — 8 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
