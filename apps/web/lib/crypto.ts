@@ -15,10 +15,6 @@ function encryptionKey(): Buffer | null {
   return null;
 }
 
-export function canEncryptDeviceKeys(): boolean {
-  return encryptionKey() !== null;
-}
-
 export function isPlainDeviceKey(value: string): boolean {
   return PLAIN_KEY_RE.test(value);
 }

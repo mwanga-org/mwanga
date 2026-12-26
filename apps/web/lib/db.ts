@@ -3,7 +3,6 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { getDeployment } from "@mwanga/sdk";
 import {
-  canEncryptDeviceKeys,
   decryptDeviceKey,
   encryptDeviceKey,
   isEncryptedDeviceKey,
@@ -46,7 +45,6 @@ export type DemoClaimResult =
   | { ok: true; runId: number }
   | { ok: false; reason: "busy" }
   | { ok: false; reason: "cooldown"; retryAfterS: number }
-  | { ok: false; reason: "ip_cooldown"; retryAfterS: number }
   | { ok: false; reason: "daily_limit" }
   | { ok: false; reason: "ip_daily_limit"; dailyLimit: number };
 
@@ -111,7 +109,7 @@ function ensureContractData(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     db.exec(
-      "DELETE FROM devices; DELETE FROM leases; DELETE FROM demo_runs; DELETE FROM lease_locks; DELETE FROM kv WHERE key = 'demo_lease_id';",
+      "DELETE FROM devices; DELETE FROM leases; DELETE FROM demo_runs; DELETE FROM demo_ip_runs; DELETE FROM lease_locks; DELETE FROM kv WHERE key <> 'schema_version';",
     );
     db.prepare(
       "INSERT INTO kv (key, value) VALUES ('contract_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -155,12 +153,12 @@ function hydrateDeviceRow(value: unknown): DeviceRow | null {
   if (isEncryptedDeviceKey(stored)) {
     return { ...row, device_key_hex: decryptDeviceKey(stored) };
   }
-  if (isPlainDeviceKey(stored) && canEncryptDeviceKeys()) {
+  if (isPlainDeviceKey(stored)) {
     try {
       const encrypted = encryptDeviceKey(stored);
       getDb().prepare("UPDATE devices SET device_key_hex = ? WHERE id = ?").run(encrypted, row.id);
     } catch {
-      // Keep the legacy row readable if migration fails.
+      // Keep the legacy row readable if encryption is not configured.
     }
   }
   return row;
@@ -322,28 +320,9 @@ export function releaseLeaseLock(leaseId: number): void {
   getDb().prepare("DELETE FROM lease_locks WHERE lease_id = ?").run(leaseId);
 }
 
-export function getKv(key: string): string | null {
-  const row = getDb().prepare("SELECT value FROM kv WHERE key = ?").get(key) as
-    | { value: string }
-    | undefined;
-  return row ? row.value : null;
-}
-
-export function setKv(key: string, value: string): void {
-  getDb()
-    .prepare("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-    .run(key, value);
-}
-
-export function insertDemoRun(at: number): number {
-  const result = getDb()
-    .prepare("INSERT INTO demo_runs (at, status, steps_json) VALUES (?, 'running', '[]')")
-    .run(at);
-  return Number(result.lastInsertRowid);
-}
-
 export function claimDemoRun(params: {
   nowSec: number;
+  staleBeforeSec: number;
   ip: string;
   cooldownMs: number;
   dailyRuns: number;
@@ -352,20 +331,17 @@ export function claimDemoRun(params: {
   const db = getDb();
   db.exec("BEGIN IMMEDIATE");
   try {
-    const staleBefore = params.nowSec - 180;
-    db.prepare(
-      "UPDATE demo_runs SET status = 'failed', error = COALESCE(error, 'interrupted by server restart') WHERE status = 'running' AND at < ?",
-    ).run(staleBefore);
-    const running = db.prepare("SELECT id FROM demo_runs WHERE status = 'running' LIMIT 1").get();
+    const running = db
+      .prepare("SELECT id FROM demo_runs WHERE status = 'running' AND at >= ? LIMIT 1")
+      .get(params.staleBeforeSec);
     if (running) {
       db.exec("ROLLBACK");
       return { ok: false, reason: "busy" };
     }
-    const lastGlobalRaw = getKv("last_demo_run_at");
     const lastGlobalRow = db.prepare("SELECT MAX(at) AS at FROM demo_runs").get() as
       | { at: number | null }
       | undefined;
-    const lastGlobal = lastGlobalRaw ? Number(lastGlobalRaw) : (lastGlobalRow?.at ?? null);
+    const lastGlobal = lastGlobalRow?.at ?? null;
     if (lastGlobal !== null && Number.isFinite(lastGlobal)) {
       const elapsedMs = (params.nowSec - lastGlobal) * 1000;
       if (elapsedMs < params.cooldownMs) {
@@ -373,21 +349,6 @@ export function claimDemoRun(params: {
         return {
           ok: false,
           reason: "cooldown",
-          retryAfterS: Math.max(1, Math.ceil((params.cooldownMs - elapsedMs) / 1000)),
-        };
-      }
-    }
-    const lastIpRow = db
-      .prepare("SELECT MAX(at) AS at FROM demo_ip_runs WHERE ip = ?")
-      .get(params.ip) as { at: number | null } | undefined;
-    const lastIp = lastIpRow?.at ?? null;
-    if (lastIp !== null && Number.isFinite(lastIp)) {
-      const elapsedMs = (params.nowSec - lastIp) * 1000;
-      if (elapsedMs < params.cooldownMs) {
-        db.exec("ROLLBACK");
-        return {
-          ok: false,
-          reason: "ip_cooldown",
           retryAfterS: Math.max(1, Math.ceil((params.cooldownMs - elapsedMs) / 1000)),
         };
       }
@@ -412,9 +373,6 @@ export function claimDemoRun(params: {
       .run(params.nowSec);
     const runId = Number(result.lastInsertRowid);
     db.prepare("INSERT INTO demo_ip_runs (ip, at) VALUES (?, ?)").run(params.ip, params.nowSec);
-    db.prepare(
-      "INSERT INTO kv (key, value) VALUES ('last_demo_run_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    ).run(String(params.nowSec));
     db.exec("COMMIT");
     return { ok: true, runId };
   } catch (error) {
@@ -451,14 +409,8 @@ export function updateDemoRun(
     );
 }
 
-export function getDemoRun(id: number): DemoRunRow | null {
+function getDemoRun(id: number): DemoRunRow | null {
   return asDemoRunRow(getDb().prepare("SELECT * FROM demo_runs WHERE id = ?").get(id));
-}
-
-export function getLatestDemoRun(): DemoRunRow | null {
-  return asDemoRunRow(
-    getDb().prepare("SELECT * FROM demo_runs ORDER BY id DESC LIMIT 1").get(),
-  );
 }
 
 export function listDemoRuns(limit = 10): DemoRunRow[] {
@@ -479,13 +431,6 @@ export function countDemoIpRunsSince(ip: string, sinceUnix: number): number {
     .prepare("SELECT COUNT(*) AS count FROM demo_ip_runs WHERE ip = ? AND at >= ?")
     .get(ip, sinceUnix) as { count: number } | undefined;
   return row ? Number(row.count) : 0;
-}
-
-export function lastDemoIpRunAt(ip: string): number | null {
-  const row = getDb()
-    .prepare("SELECT MAX(at) AS at FROM demo_ip_runs WHERE ip = ?")
-    .get(ip) as { at: number | null } | undefined;
-  return row?.at ?? null;
 }
 
 export function markStaleDemoRunsFailed(staleBeforeSec: number): void {

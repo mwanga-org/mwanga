@@ -19,11 +19,8 @@ import {
   claimDemoRun,
   countDemoIpRunsSince,
   countDemoRunsSince,
-  getDemoRun,
   getDeviceByLeaseId,
-  getLatestDemoRun,
   insertLeaseWithDevice,
-  lastDemoIpRunAt,
   listDemoRuns,
   markStaleDemoRunsFailed,
   updateDemoRun,
@@ -325,6 +322,7 @@ export async function startDemoRun(ip: string): Promise<{ runId: number }> {
   const nowSec = Math.floor(Date.now() / 1000);
   const claim = claimDemoRun({
     nowSec,
+    staleBeforeSec: nowSec - STALE_RUN_SECONDS,
     ip,
     cooldownMs: env.cooldownMs,
     dailyRuns: env.dailyRuns,
@@ -334,7 +332,7 @@ export async function startDemoRun(ip: string): Promise<{ runId: number }> {
     if (claim.reason === "busy") {
       throw new HttpError(409, "busy", "a demo run is already in progress");
     }
-    if (claim.reason === "cooldown" || claim.reason === "ip_cooldown") {
+    if (claim.reason === "cooldown") {
       throw new HttpError(429, "cooldown", `wait ${claim.retryAfterS}s before the next demo run`, {
         retryAfterS: claim.retryAfterS,
       });
@@ -375,22 +373,22 @@ export async function getDemoState(ip: string): Promise<DemoStateDto> {
   const env = getEnv();
   const nowSec = Math.floor(Date.now() / 1000);
   markStaleDemoRunsFailed(nowSec - STALE_RUN_SECONDS);
-  const latest = getLatestDemoRun();
+  const rows = listDemoRuns(10);
+  const latest = rows[0] ?? null;
   let run: DemoRunDto | null = null;
   if (latest) {
     const steps = parseSteps(latest.steps_json);
-    const checked = getDemoRun(latest.id) ?? latest;
     run = {
-      id: checked.id,
-      at: checked.at,
-      leaseId: checked.lease_id,
-      status: checked.status,
+      id: latest.id,
+      at: latest.at,
+      leaseId: latest.lease_id,
+      status: latest.status,
       steps,
-      error: checked.error,
+      error: latest.error,
       durationMs: runDuration(steps),
     };
   }
-  const recent = listDemoRuns(10).map(summaryOf);
+  const recent = rows.map(summaryOf);
   const health = toPublicHealth(await getHealthSnapshot());
 
   let simulator: SimulatorStateDto | null = null;
@@ -405,10 +403,9 @@ export async function getDemoState(ip: string): Promise<DemoStateDto> {
     }
   }
 
-  const lastAt = lastDemoIpRunAt(ip);
   const cooldownRemainingMs =
-    lastAt !== null && Number.isFinite(lastAt)
-      ? Math.max(0, env.cooldownMs - (Date.now() - lastAt * 1000))
+    latest && Number.isFinite(latest.at)
+      ? Math.max(0, env.cooldownMs - (Date.now() - latest.at * 1000))
       : 0;
   const dayStart = Math.floor(nowSec / 86_400) * 86_400;
   const globalUsed = countDemoRunsSince(dayStart);
