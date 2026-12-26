@@ -272,6 +272,9 @@ export class MwangaLeaseClient {
     if (rpc.Api.isSimulationError(sim)) {
       throw parseContractError(method, sim.error);
     }
+    // Testnet can require a slightly higher resource fee at execution.
+    const minResourceFee = BigInt(sim.minResourceFee);
+    sim.transactionData.setResourceFee(minResourceFee + minResourceFee / 2n + 100_000n);
     return rpc.assembleTransaction(tx, sim).build();
   }
 
