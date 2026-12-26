@@ -13,6 +13,7 @@ pub const MAX_TOKEN_DAYS: u32 = 995;
 pub const OWNERSHIP_VALUE: u32 = 998;
 pub const MAX_TOKEN_VALUE: u32 = 999_999_999;
 pub const MAX_START_COUNT: u32 = 1_000_000;
+pub const MAX_INDEX_ENTRIES: u32 = 100;
 
 // 30 days at the testnet close time of 5 seconds per ledger.
 pub const TTL_THRESHOLD: u32 = 518_400;

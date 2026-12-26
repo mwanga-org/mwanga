@@ -12,8 +12,8 @@ use crate::events::{
 use crate::rules::{
     is_valid_days_count, is_valid_device_hash, is_valid_next_count, is_valid_ownership_count,
     is_valid_price, is_valid_start_count, is_valid_total_days, payment_amount,
-    MAX_DAYS_PER_PAYMENT, MAX_PRICE_PER_DAY7, MAX_START_COUNT, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE,
-    MIN_PRICE_PER_DAY7, OWNERSHIP_VALUE, TTL_EXTEND_TO,
+    MAX_DAYS_PER_PAYMENT, MAX_INDEX_ENTRIES, MAX_PRICE_PER_DAY7, MAX_START_COUNT, MAX_TOKEN_DAYS,
+    MAX_TOKEN_VALUE, MIN_PRICE_PER_DAY7, OWNERSHIP_VALUE, TTL_EXTEND_TO,
 };
 use crate::types::{Config, DataKey, Lease, Status, TokenKind, TokenRecord};
 use crate::{MwangaLease, MwangaLeaseClient};
@@ -1282,4 +1282,26 @@ fn rules_helpers_validate_bounds_parity_and_overflow() {
     assert_eq!(payment_amount(i128::MAX, 2), Err(Error::MathOverflow));
     assert_eq!(payment_amount(1, MAX_DAYS_PER_PAYMENT), Ok(7));
     assert!(MAX_TOKEN_DAYS >= 1);
+}
+
+#[test]
+fn create_lease_caps_index_vectors() {
+    let env = Env::default();
+    let (_, _, contract_id) = setup(&env);
+    let client = MwangaLeaseClient::new(&env, &contract_id);
+    let operator = Address::generate(&env);
+    let customer = Address::generate(&env);
+    let total = MAX_INDEX_ENTRIES + 2;
+    for _ in 0..total {
+        create_lease(&env, &client, &operator, &customer, 5_000_000, 14, 0);
+    }
+    assert_eq!(client.lease_count(), total as u64);
+    assert_eq!(
+        client.list_operator_leases(&operator).len(),
+        MAX_INDEX_ENTRIES
+    );
+    assert_eq!(
+        client.list_customer_leases(&customer).len(),
+        MAX_INDEX_ENTRIES
+    );
 }
