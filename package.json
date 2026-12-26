@@ -21,6 +21,7 @@
     "seed": "tsx scripts/seed.ts",
     "doctor": "tsx scripts/doctor.ts",
     "e2e": "tsx scripts/e2e.ts",
+    "backup": "tsx scripts/backup.ts",
     "demo": "tsx scripts/demo.ts",
     "typecheck": "npm run typecheck -w @mwanga/sdk && npm run typecheck -w web",
     "build": "npm run typecheck -w @mwanga/sdk && npm run build -w web",
