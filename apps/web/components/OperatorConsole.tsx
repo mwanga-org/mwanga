@@ -7,10 +7,11 @@ import type {
   IssueResponseDto,
   LeaseListItemDto,
 } from "@/lib/api";
-import { describeError, getJson, postJson } from "@/lib/api";
+import { describeError, getJson, peekPreloadedJson, postJson } from "@/lib/api";
 import { formatAmount7, shortAddress, statusLabel, tokenKindLabel } from "@/lib/format";
 import { CreateLeaseForm } from "./CreateLeaseForm";
 import { TokenCard, type TokenCardData } from "./TokenCard";
+import { OperatorLedgerSkeleton } from "./Skeletons";
 
 export function OperatorConsole({
   demoCustomer,
@@ -19,8 +20,12 @@ export function OperatorConsole({
   demoCustomer: string;
   assetLabel: string;
 }) {
-  const [leases, setLeases] = useState<LeaseListItemDto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [leases, setLeases] = useState<LeaseListItemDto[]>(() =>
+    peekPreloadedJson<{ leases: LeaseListItemDto[] }>("/api/leases")?.leases ?? [],
+  );
+  const [loading, setLoading] = useState(
+    () => peekPreloadedJson<{ leases: LeaseListItemDto[] }>("/api/leases") === null,
+  );
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [issuing, setIssuing] = useState<string | null>(null);
@@ -109,7 +114,7 @@ export function OperatorConsole({
         ) : null}
 
         {loading ? (
-          <div className="empty">Reading leases from testnet…</div>
+          <OperatorLedgerSkeleton />
         ) : leases.length === 0 ? (
           <div className="empty">No leases yet. Create one above.</div>
         ) : (

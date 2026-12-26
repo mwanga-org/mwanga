@@ -3,6 +3,8 @@ import Link from "next/link";
 import localFont from "next/font/local";
 import { getDeployment } from "@mwanga/sdk/addresses";
 import { NetworkBadge } from "@/components/NetworkBadge";
+import { RoutePreloader } from "@/components/RoutePreloader";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { shortAddress } from "@/lib/format";
 import "./globals.css";
 
@@ -23,8 +25,10 @@ const sans = localFont({
 export const metadata: Metadata = {
   title: "Mwanga — PAYGo leases on Stellar testnet",
   description:
-    "Mwanga is PAYGo lease software on Stellar testnet. Customers pay testnet USDC directly to the operator; a Soroban contract records the lease and issues real OpenPAYGO tokens to a device simulator.",
+    "Mwanga is PAYGo lease software for light and energy devices on Stellar testnet. Customers pay testnet USDC directly to the operator; a Soroban contract records the lease and issues real OpenPAYGO tokens to a device simulator.",
 };
+
+const themeScript = `(function(){try{var k="mwanga-theme";var s=localStorage.getItem(k);var t=s==="dark"||s==="light"?s:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="light";}})();`;
 
 function BrandMark() {
   return (
@@ -42,7 +46,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const deployment = getDeployment();
   const contractUrl = `https://stellar.expert/explorer/testnet/contract/${deployment.contract}`;
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>
         <a className="skip-link" href="#main">
           Skip to content
@@ -53,7 +60,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         </div>
         <header className="site-header">
-          <div className="wrap header-inner">
+          <div className="wrap">
+            <div className="header-inner">
             <Link href="/" className="brand" aria-label="Mwanga home">
               <BrandMark />
               <span>Mwanga</span>
@@ -61,6 +69,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="nav" aria-label="Main navigation">
               <Link href="/demo">Demo</Link>
               <Link href="/operator">Operator</Link>
+              <Link className="nav-cta" href="/demo">
+                Run demo
+              </Link>
+              <ThemeToggle />
             </nav>
             <a
               className="contract-link mono"
@@ -71,6 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             >
               testnet {shortAddress(deployment.contract, 4)} ↗
             </a>
+            </div>
           </div>
         </header>
         <main id="main" className="page">
@@ -88,6 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
           </div>
         </footer>
+        <RoutePreloader />
       </body>
     </html>
   );
