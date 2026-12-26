@@ -14,6 +14,7 @@ import {
 } from "@mwanga/sdk";
 import { z } from "zod";
 import type { LeaseListItemDto } from "@/lib/api";
+import { assertSameOrigin, operatorHeaderState, requireOperator } from "@/lib/auth";
 import { getDeviceByLeaseId, insertLeaseWithDevice, listLeaseRows, updateLeaseSynced } from "@/lib/db";
 import { parseDecimalToRaw7 } from "@/lib/format";
 import { HttpError, readJsonBody, routeError } from "@/lib/http";
@@ -29,6 +30,9 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const LIST_LIMIT = 50;
+const LIST_CACHE_MS = 5_000;
+
 const createSchema = z.object({
   customer: z.string().trim().min(1),
   deviceSerial: z.string().trim().min(1).max(120),
@@ -36,13 +40,29 @@ const createSchema = z.object({
   totalDays: z.coerce.number().int(),
 });
 
-export async function GET(): Promise<NextResponse> {
+type ListCache = { at: number; leases: LeaseListItemDto[] };
+const listCache: { public?: ListCache; operator?: ListCache } = {};
+
+function clearListCache(): void {
+  listCache.public = undefined;
+  listCache.operator = undefined;
+}
+
+export async function GET(request: Request): Promise<NextResponse> {
   try {
-    const rows = listLeaseRows();
+    const authorized = operatorHeaderState(request) === "ok";
+    const cached = authorized ? listCache.operator : listCache.public;
+    if (cached && Date.now() - cached.at < LIST_CACHE_MS) {
+      return NextResponse.json(
+        { leases: cached.leases },
+        { headers: { "cache-control": "no-store" } },
+      );
+    }
+    const rows = listLeaseRows(LIST_LIMIT);
     const client = createLeaseClient();
     const leases: LeaseListItemDto[] = await Promise.all(
       rows.map(async (row) => {
-        const device = getDeviceByLeaseId(row.id);
+        const device = authorized ? getDeviceByLeaseId(row.id) : null;
         const deviceDto = device ? deviceToPublicDto(device) : null;
         const links = { pay: `/pay/${row.id}`, simulator: `/simulator/${row.id}` };
         try {
@@ -84,6 +104,8 @@ export async function GET(): Promise<NextResponse> {
         }
       }),
     );
+    if (authorized) listCache.operator = { at: Date.now(), leases };
+    else listCache.public = { at: Date.now(), leases };
     return NextResponse.json({ leases }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     return routeError(error, "GET /api/leases");
@@ -92,6 +114,8 @@ export async function GET(): Promise<NextResponse> {
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
+    assertSameOrigin(request);
+    requireOperator(request);
     const body = await readJsonBody(request);
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) {
@@ -157,6 +181,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         `lease ${created.leaseId} was created on-chain, but the device record could not be saved`,
       );
     }
+    clearListCache();
     return NextResponse.json(
       {
         leaseId: created.leaseId,

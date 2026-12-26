@@ -1,5 +1,5 @@
-import { Keypair, rpc, scValToNative, StrKey } from "@stellar/stellar-sdk";
-import type { Transaction } from "@stellar/stellar-sdk";
+import { Address, Keypair, rpc, scValToNative, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
+import type { Transaction, xdr } from "@stellar/stellar-sdk";
 import {
   ContractCallError,
   canIssueDays,
@@ -17,12 +17,13 @@ import type {
   LeaseDto,
   TokenDto,
 } from "./api";
-import { getDeviceByLeaseId, parseEnteredTokens } from "./db";
+import { acquireLeaseLock, getDeviceByLeaseId, parseEnteredTokens, releaseLeaseLock } from "./db";
 import type { DeviceRow } from "./db";
 import { getEnv } from "./env";
 import { HttpError } from "./http";
 
 const ISSUE_RETRY_ERRORS = new Set(["InvalidTokenCount", "CreditExceeded", "NotFullyPaid"]);
+const SEND_ATTEMPTS = 3;
 
 let cachedOperator: { secret: string; keypair: Keypair } | null = null;
 let cachedDemoCustomer: { secret: string; keypair: Keypair } | null = null;
@@ -84,14 +85,32 @@ export async function submitSigned(
 ): Promise<{ hash: string; returnValue: unknown }> {
   const server = getRpcServer();
   tx.sign(signer);
-  let sent: Awaited<ReturnType<rpc.Server["sendTransaction"]>>;
-  try {
-    sent = await server.sendTransaction(tx);
-  } catch {
-    throw new HttpError(502, "rpc_error", "could not send the transaction to testnet. Try again.");
+  let sent: Awaited<ReturnType<rpc.Server["sendTransaction"]>> | null = null;
+  for (let attempt = 0; attempt < SEND_ATTEMPTS; attempt += 1) {
+    try {
+      const candidate = await server.sendTransaction(tx);
+      if (candidate.status === "ERROR") {
+        throw new HttpError(502, "rpc_error", "testnet rejected the transaction. Try again.");
+      }
+      if (candidate.status === "TRY_AGAIN_LATER") {
+        if (attempt < SEND_ATTEMPTS - 1) {
+          await sleep(1000 * (attempt + 1));
+          continue;
+        }
+        throw new HttpError(502, "rpc_error", "testnet is busy. Try again.");
+      }
+      sent = candidate;
+      break;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      if (attempt === SEND_ATTEMPTS - 1) {
+        throw new HttpError(502, "rpc_error", "could not send the transaction to testnet. Try again.");
+      }
+      await sleep(1000 * (attempt + 1));
+    }
   }
-  if (sent.status === "ERROR") {
-    throw new HttpError(502, "rpc_error", "testnet rejected the transaction. Try again.");
+  if (!sent) {
+    throw new HttpError(502, "rpc_error", "testnet did not accept the transaction. Try again.");
   }
   const hash = sent.hash;
   const deadline = Date.now() + timeoutMs;
@@ -116,6 +135,62 @@ export async function submitSigned(
   throw new HttpError(502, "rpc_error", "the transaction was sent but not confirmed in time. Check Stellar Expert before retrying.", {
     txHash: hash,
   });
+}
+
+/**
+ * Check that a transaction hash is a successful `pay` call on this contract,
+ * for this lease, from the lease customer.
+ */
+export async function verifyPaymentTx(
+  txHash: string,
+  leaseId: number,
+  customer: string,
+): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/.test(txHash)) return false;
+  const deployment = getDeployment();
+  let got: Awaited<ReturnType<rpc.Server["getTransaction"]>>;
+  try {
+    got = await getRpcServer().getTransaction(txHash);
+  } catch {
+    return false;
+  }
+  if (got.status !== rpc.Api.GetTransactionStatus.SUCCESS) return false;
+  let tx: Transaction;
+  try {
+    const parsed = TransactionBuilder.fromXDR(
+      got.envelopeXdr.toXDR("base64"),
+      deployment.networkPassphrase,
+    );
+    tx = "innerTransaction" in parsed ? parsed.innerTransaction : (parsed as Transaction);
+  } catch {
+    return false;
+  }
+  if (tx.operations.length !== 1) return false;
+  const op = tx.operations[0] as unknown as {
+    type?: string;
+    func?: {
+      value?: {
+        functionName?: { toString(): string };
+        contractAddress?: xdr.ScAddress;
+        args?: xdr.ScVal[];
+      };
+    };
+  };
+  if (op.type !== "invokeHostFunction" || !op.func?.value) return false;
+  if (String(op.func.value.functionName ?? "") !== "pay") return false;
+  try {
+    const scAddress = op.func.value.contractAddress;
+    if (!scAddress) return false;
+    const contractAddress = Address.fromScAddress(scAddress).toString();
+    if (contractAddress !== deployment.contract) return false;
+    const args = op.func.value.args ?? [];
+    if (args.length !== 3) return false;
+    const payer = String(scValToNative(args[0] as xdr.ScVal));
+    const leaseArg = Number(scValToNative(args[1] as xdr.ScVal));
+    return payer === customer && leaseArg === leaseId;
+  } catch {
+    return false;
+  }
 }
 
 export async function readLeaseWithRetry(
@@ -242,7 +317,7 @@ function mapIssueContractError(error: ContractCallError): HttpError {
   }
 }
 
-const issueLocks = new Set<number>();
+const ISSUE_LOCK_TTL_MS = 180_000;
 
 export async function issueLeaseToken(
   leaseId: number,
@@ -251,10 +326,9 @@ export async function issueLeaseToken(
   if (kind !== "days" && kind !== "ownership") {
     throw new HttpError(400, "bad_input", "kind must be days or ownership");
   }
-  if (issueLocks.has(leaseId)) {
+  if (!acquireLeaseLock(leaseId, ISSUE_LOCK_TTL_MS)) {
     throw new HttpError(409, "busy", "a token issue is already in progress for this lease");
   }
-  issueLocks.add(leaseId);
   try {
     const device = getDeviceByLeaseId(leaseId);
     if (!device) {
@@ -344,6 +418,6 @@ export async function issueLeaseToken(
       ? mapIssueContractError(lastContractError)
       : new HttpError(409, "issue_failed", "could not issue the token. Refresh and try again.");
   } finally {
-    issueLocks.delete(leaseId);
+    releaseLeaseLock(leaseId);
   }
 }
