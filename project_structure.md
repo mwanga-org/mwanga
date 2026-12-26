@@ -65,12 +65,16 @@ mwanga/
 │       ├── postcss.config.mjs
 │       ├── app/
 │       │   ├── layout.tsx
-│       │   ├── page.tsx           # landing: greeting, demo lease strip, 3-step flow, real vs simulated, links
-│       │   ├── globals.css
+│       │   ├── page.tsx           # landing: headline, controller lease card, 3-step flow, real vs simulated, links
+│       │   ├── globals.css        # design system, light/dark themes, motion, skeletons
 │       │   ├── demo/page.tsx      # hosted one-button demo + pipeline + simulator card
+│       │   ├── demo/loading.tsx
 │       │   ├── operator/page.tsx  # operator console
+│       │   ├── operator/loading.tsx
 │       │   ├── pay/[leaseId]/page.tsx
+│       │   ├── pay/[leaseId]/loading.tsx
 │       │   ├── simulator/[leaseId]/page.tsx
+│       │   ├── simulator/[leaseId]/loading.tsx
 │       │   └── api/
 │       │       ├── health/route.ts
 │       │       ├── demo/state/route.ts
@@ -90,7 +94,11 @@ mwanga/
 │       │   ├── SimulatorPanel.tsx
 │       │   ├── DemoPipeline.tsx
 │       │   ├── HealthCards.tsx
-│       │   └── CreateLeaseForm.tsx
+│       │   ├── CreateLeaseForm.tsx
+│       │   ├── LandingFx.tsx      # reveal + parallax motion on the landing page
+│       │   ├── RoutePreloader.tsx # preloads page data behind the loading screen
+│       │   ├── Skeletons.tsx      # loading skeletons for demo, operator, pay, simulator
+│       │   └── ThemeToggle.tsx    # light/dark switch (saved in localStorage)
 │       ├── lib/
 │       │   ├── env.ts             # zod-validated server env
 │       │   ├── db.ts              # SQLite schema + queries (server only)
@@ -98,7 +106,7 @@ mwanga/
 │       │   ├── demo.ts            # hosted demo run + lock + cooldown + daily cap
 │       │   ├── simulator-store.ts # live Meter per device + rebuild from entered_tokens
 │       │   ├── wallet.ts          # Stellar Wallets Kit setup (client only)
-│       │   ├── api.ts             # fetch helpers
+│       │   ├── api.ts             # fetch helpers + short-lived preload cache
 │       │   └── format.ts          # units, days, dates, token digits
 │       └── public/
 │

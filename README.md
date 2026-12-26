@@ -1,10 +1,10 @@
 # Mwanga
 
-Mwanga ("light" in Swahili) is PAYGo lease software on Stellar for solar home systems and other energy devices: solar water pumps, fridges, cold rooms, clean cookstoves, power banks, swap batteries and portable power stations.
+Mwanga ("light" in Swahili) is PAYGo lease software on Stellar for energy devices: solar home systems, solar water pumps, fridges, cold rooms, clean cookstoves, power banks, swap batteries and portable power stations. The demo device is a solar home system; the code is the same for any OpenPAYGO device on time-based credit.
 
 **Testnet only — test funds only. Testnet USDC has no value.**
 
-- Hosted one-button demo (no wallet needed): https://web-production-3ea42785.up.railway.app/demo
+- Hosted one-button demo (no wallet needed): https://mwanga.up.railway.app/demo
 - Public source repository: https://github.com/mwanga-org/mwanga
 - Testnet contract: `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` ([Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK))
 
@@ -41,7 +41,7 @@ Customer  --enter token-->  Device simulator (official OpenPAYGO Meter decoder)
 
 The contract checks credit, status, parity and count order. It cannot check token digits because the device key is not on-chain. The device checks the digits.
 
-Pages: `/` landing (greeting, demo lease strip, 3-step flow, real vs simulated facts, demo and operator links), `/demo` hosted pipeline and live simulator card, `/operator` operator console, `/pay/[leaseId]` customer pay page, `/simulator/[leaseId]` simulated device. Every page shows the testnet banner.
+Pages: `/` landing (headline, controller demo lease card, 3-step flow, real vs simulated facts, demo and operator links), `/demo` hosted pipeline with a live run panel (what the run does, step progress, elapsed time and a result summary with the three tokens) and live simulator card, `/operator` operator console, `/pay/[leaseId]` customer pay page, `/simulator/[leaseId]` simulated device. Every page shows the testnet banner, a light/dark theme switch (dark mode uses a muted gold for night use), and loading skeletons while data arrives. Links to the demo, operator, pay and simulator pages preload their data behind a short loading screen before the page changes.
 
 ## How to run
 
@@ -87,7 +87,7 @@ Other commands:
 | `npm run verify-tokens` | Runs 80 official OpenPAYGO vectors, the lifecycle scenario and golden fixtures. |
 | `npm run typecheck`, `npm test`, `npm run build` | SDK and web typecheck, SDK vitest plus 25 contract tests, and production build. |
 
-Testnet sequence from an operator machine: `npm run fund` → `npm run seed` → `npm run doctor` → `npm run e2e` → `npm run fund` (to recycle the 7.00 testnet USDC spent by `e2e` back to the demo customer). Hosted check: `npm run doctor -- --remote https://web-production-3ea42785.up.railway.app`.
+Testnet sequence from an operator machine: `npm run fund` → `npm run seed` → `npm run doctor` → `npm run e2e` → `npm run fund` (to recycle the 7.00 testnet USDC spent by `e2e` back to the demo customer). Hosted check: `npm run doctor -- --remote https://mwanga.up.railway.app`.
 
 Hosted mode uses one Node process with a persistent disk: `HOSTED_DEMO=1`, `DATA_DIR=/data`, SQLite at `$DATA_DIR/mwanga.db`. Do not run hosted SQLite on a serverless or ephemeral filesystem. Never set `DEPLOY_SECRET` on the host.
 
@@ -103,7 +103,7 @@ Network: Stellar testnet only. Asset: testnet USDC, code `USDC`, issuer `GBBD47I
 | Owner (pause only) | `GAUBRHRMA2OTS2SL2IVHJXFA5KHUZNXHCWMLOXDUP3Y7SWFRW7XGDTVT` |
 | Operator | `GCPBJUL44ZCJAO5G4RQXIIWXAWWIZRM67DVLCX2F2HVDLTEXD7AHLHLH` |
 | Demo customer | `GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS` |
-| Hosted app | https://web-production-3ea42785.up.railway.app |
+| Hosted app | https://mwanga.up.railway.app |
 
 ### Step 2 scripted testnet flow, lease #1
 

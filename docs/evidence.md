@@ -711,3 +711,43 @@ Lease #20: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
 - Lease #21: Active → Cancelled; simulated `pay` returned `LeaseNotActive`. `lease_count`: 19 → 21.
 - What this proves: fresh leases and devices on testnet; customer-signed pay moves testnet USDC directly to the operator with contract balance 0; operator-signed days and ownership tokens follow count/parity rules; the official OpenPAYGO Meter accepts them, rejects replay, and disables PAYGo on 998; the contract enforces all negative rules in simulation.
 - Limits: the simulator is simulated hardware using the official OpenPAYGO decoder, not a hardware test. The contract does not verify token digits. Testnet only; testnet USDC has no value.
+
+
+## 2026-12-25 13:23:26 UTC — Step 5: fund demo customer USDC from operator
+
+- Top-up from operator to demo customer: `858bc97b25f660570e9615a22f20f94ded8ffc8086756ce030f24c805d78511a` (https://stellar.expert/explorer/testnet/tx/858bc97b25f660570e9615a22f20f94ded8ffc8086756ce030f24c805d78511a).
+- Demo customer USDC: 43.00 → 50.00; operator USDC: 7.00 → 0.00; target 50.00.
+- XLM: operator 9997.9556155, demo customer 9975.6115722.
+- Testnet only; testnet USDC has no value.
+
+
+## 2026-12-25 13:30:24 UTC — Step 5: doctor health check
+
+- Result: 11 pass, 0 warn, 0 fail; remote `https://web-production-3ea42785.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CCFUXF…55LZCK; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 50.00 USDC; operator 0.00 USDC
+- Operator XLM: PASS — 9997.9267882 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.6115722 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Device row (seed): PASS — 5 device row(s); device key present (not shown)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+
+
+## 2026-12-25 13:33:00 UTC — Step 5: doctor health check
+
+- Result: 11 pass, 0 warn, 0 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CCFUXF…55LZCK; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 50.00 USDC; operator 0.00 USDC
+- Operator XLM: PASS — 9997.9267882 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.6115722 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Device row (seed): PASS — 5 device row(s); device key present (not shown)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
