@@ -3,18 +3,26 @@ import path from "node:path";
 import { loadEnvFile } from "node:process";
 import { z } from "zod";
 
+const emptyToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+const optionalString = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(emptyToUndefined, schema.optional());
+
 const envSchema = z.object({
   STELLAR_NETWORK: z.literal("testnet").default("testnet"),
-  RPC_URL: z.string().min(1).optional(),
-  HORIZON_URL: z.string().min(1).optional(),
-  OPERATOR_SECRET: z.string().min(1).optional(),
-  DEMO_CUSTOMER_SECRET: z.string().min(1).optional(),
-  DATA_DIR: z.string().min(1).optional(),
-  PORT: z.string().regex(/^\d+$/).optional(),
-  PUBLIC_URL: z.string().min(1).optional(),
-  HOSTED_DEMO: z.enum(["0", "1"]).optional(),
-  DEMO_DAILY_RUNS: z.string().regex(/^\d+$/).optional(),
-  DEMO_COOLDOWN_MS: z.string().regex(/^\d+$/).optional(),
+  RPC_URL: optionalString(z.string().min(1)),
+  HORIZON_URL: optionalString(z.string().min(1)),
+  OPERATOR_SECRET: optionalString(z.string().min(1)),
+  DEMO_CUSTOMER_SECRET: optionalString(z.string().min(1)),
+  OPERATOR_API_KEY: optionalString(z.string().min(16)),
+  DEVICE_KEY_ENC_KEY: optionalString(z.string().regex(/^[0-9a-fA-F]{64}$/)),
+  DATA_DIR: optionalString(z.string().min(1)),
+  PORT: optionalString(z.string().regex(/^\d+$/)),
+  PUBLIC_URL: optionalString(z.string().min(1)),
+  HOSTED_DEMO: optionalString(z.enum(["0", "1"])),
+  DEMO_DAILY_RUNS: optionalString(z.string().regex(/^\d+$/)),
+  DEMO_COOLDOWN_MS: optionalString(z.string().regex(/^\d+$/)),
+  DEMO_IP_DAILY_RUNS: optionalString(z.string().regex(/^\d+$/)),
 });
 
 export type AppEnv = {
@@ -23,9 +31,12 @@ export type AppEnv = {
   hostedDemo: boolean;
   dailyRuns: number;
   cooldownMs: number;
+  ipDailyRuns: number;
   publicUrl: string;
   operatorSecret?: string;
   demoCustomerSecret?: string;
+  operatorApiKey?: string;
+  deviceKeyEncKey?: string;
 };
 
 function findProjectRoot(start: string): string {
@@ -66,11 +77,15 @@ export function getEnv(): AppEnv {
     : path.join(projectRoot, "data");
   const dailyRuns = parsed.DEMO_DAILY_RUNS ? Number(parsed.DEMO_DAILY_RUNS) : 20;
   const cooldownMs = parsed.DEMO_COOLDOWN_MS ? Number(parsed.DEMO_COOLDOWN_MS) : 30_000;
+  const ipDailyRuns = parsed.DEMO_IP_DAILY_RUNS ? Number(parsed.DEMO_IP_DAILY_RUNS) : 5;
   if (!Number.isInteger(dailyRuns) || dailyRuns < 1 || dailyRuns > 1000) {
     throw new Error("DEMO_DAILY_RUNS must be an integer between 1 and 1000");
   }
   if (!Number.isInteger(cooldownMs) || cooldownMs < 0 || cooldownMs > 3_600_000) {
     throw new Error("DEMO_COOLDOWN_MS must be an integer between 0 and 3600000");
+  }
+  if (!Number.isInteger(ipDailyRuns) || ipDailyRuns < 1 || ipDailyRuns > 1000) {
+    throw new Error("DEMO_IP_DAILY_RUNS must be an integer between 1 and 1000");
   }
   cached = {
     network: parsed.STELLAR_NETWORK,
@@ -78,9 +93,12 @@ export function getEnv(): AppEnv {
     hostedDemo: parsed.HOSTED_DEMO === "1",
     dailyRuns,
     cooldownMs,
+    ipDailyRuns,
     publicUrl: parsed.PUBLIC_URL ?? "http://localhost:3000",
     operatorSecret: parsed.OPERATOR_SECRET,
     demoCustomerSecret: parsed.DEMO_CUSTOMER_SECRET,
+    operatorApiKey: parsed.OPERATOR_API_KEY,
+    deviceKeyEncKey: parsed.DEVICE_KEY_ENC_KEY,
   };
   return cached;
 }

@@ -1,7 +1,7 @@
 import { Horizon } from "@stellar/stellar-sdk";
 import { createLeaseClient, getDeployment } from "@mwanga/sdk";
 import { ContractCallError } from "@mwanga/sdk";
-import type { HealthSnapshot } from "./api";
+import type { HealthSnapshot, PublicHealthSnapshot } from "./api";
 import { checkDbWritable } from "./db";
 import { getEnv } from "./env";
 import { parseDecimalToRaw7 } from "./format";
@@ -10,6 +10,7 @@ const OPERATOR_MIN_XLM = 50_000_000n; // 5 XLM
 const OPERATOR_DEMO_MIN_XLM = 10_000_000n; // 1 XLM
 const DEMO_MIN_USDC = 70_000_000n; // 7.00 USDC
 const DEMO_WARN_USDC = 140_000_000n; // 14.00 USDC
+const HEALTH_CACHE_MS = 10_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -54,11 +55,31 @@ async function readBalances(
   return { xlm, usdc };
 }
 
-export async function getHealthSnapshot(): Promise<HealthSnapshot> {
+let cachedHealth: { at: number; snapshot: HealthSnapshot } | null = null;
+let healthInflight: Promise<HealthSnapshot> | null = null;
+
+export async function getHealthSnapshot(options: { fresh?: boolean } = {}): Promise<HealthSnapshot> {
+  if (!options.fresh && cachedHealth && Date.now() - cachedHealth.at < HEALTH_CACHE_MS) {
+    return cachedHealth.snapshot;
+  }
+  if (healthInflight) return healthInflight;
+  healthInflight = buildHealthSnapshot()
+    .then((snapshot) => {
+      cachedHealth = { at: Date.now(), snapshot };
+      return snapshot;
+    })
+    .finally(() => {
+      healthInflight = null;
+    });
+  return healthInflight;
+}
+
+async function buildHealthSnapshot(): Promise<HealthSnapshot> {
   const env = getEnv();
   const deployment = getDeployment();
   const errors: string[] = [];
   const horizon = new Horizon.Server(deployment.horizonUrl);
+
 
   const contract: HealthSnapshot["contract"] = {
     id: deployment.contract,
@@ -129,15 +150,11 @@ export async function getHealthSnapshot(): Promise<HealthSnapshot> {
     errors.push(demoCustomer.error);
   }
 
-  const secrets = {
-    operatorConfigured: Boolean(env.operatorSecret),
-    demoCustomerConfigured: Boolean(env.demoCustomerSecret),
-  };
   const lowFunds =
     operatorRead.status !== "fulfilled" ||
     customerRead.status !== "fulfilled" ||
-    !secrets.operatorConfigured ||
-    !secrets.demoCustomerConfigured ||
+    !env.operatorSecret ||
+    !env.demoCustomerSecret ||
     customerUsdc < DEMO_MIN_USDC ||
     operatorXlm < OPERATOR_DEMO_MIN_XLM;
   demoCustomer.canRun = !lowFunds;
@@ -160,8 +177,35 @@ export async function getHealthSnapshot(): Promise<HealthSnapshot> {
     operator,
     demoCustomer,
     db,
-    secrets,
     lowFunds,
     errors,
+  };
+}
+
+export function toPublicHealth(snapshot: HealthSnapshot): PublicHealthSnapshot {
+  return {
+    ok: snapshot.ok,
+    hostedDemo: snapshot.hostedDemo,
+    contract: {
+      paused: snapshot.contract.paused,
+      matchesAsset: snapshot.contract.matchesAsset,
+      error: snapshot.contract.error,
+    },
+    asset: {
+      code: snapshot.asset.code,
+      label: snapshot.asset.label,
+      isTestDollar: snapshot.asset.isTestDollar,
+      decimals: snapshot.asset.decimals,
+    },
+    operator: {
+      xlmOk: snapshot.operator.xlmOk,
+    },
+    demoCustomer: {
+      canRun: snapshot.demoCustomer.canRun,
+      low: snapshot.demoCustomer.low,
+    },
+    db: { ok: snapshot.db.ok },
+    lowFunds: snapshot.lowFunds,
+    errors: snapshot.errors.slice(0, 5),
   };
 }

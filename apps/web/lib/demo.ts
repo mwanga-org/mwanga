@@ -16,20 +16,20 @@ import type {
 } from "./api";
 import { contractErrorCopy } from "./api";
 import {
+  claimDemoRun,
+  countDemoIpRunsSince,
   countDemoRunsSince,
   getDemoRun,
   getDeviceByLeaseId,
-  getKv,
   getLatestDemoRun,
-  insertDemoRun,
   insertLeaseWithDevice,
+  lastDemoIpRunAt,
   listDemoRuns,
   markStaleDemoRunsFailed,
-  setKv,
   updateDemoRun,
 } from "./db";
 import { getEnv } from "./env";
-import { getHealthSnapshot } from "./health";
+import { getHealthSnapshot, toPublicHealth } from "./health";
 import { HttpError } from "./http";
 import {
   getDemoCustomerKeypair,
@@ -51,8 +51,7 @@ const STEP_LABELS: Record<string, string> = {
   device_enter_998: "Simulator enters 998 token",
 };
 
-let activeRunId: number | null = null;
-let runStartLock = false;
+const STALE_RUN_SECONDS = 180;
 
 function shortDemoError(error: unknown): string {
   if (error instanceof HttpError) return error.message.slice(0, 240);
@@ -296,76 +295,64 @@ async function runDemo(runId: number): Promise<void> {
     } catch {
       // The run row may already be marked failed by the step.
     }
-  } finally {
-    activeRunId = null;
   }
 }
 
-export async function startDemoRun(): Promise<{ runId: number }> {
+export async function startDemoRun(ip: string): Promise<{ runId: number }> {
   const env = getEnv();
   if (!env.hostedDemo) {
     throw new HttpError(403, "bad_input", "the hosted demo is disabled on this server");
   }
-  if (runStartLock || activeRunId !== null) {
-    throw new HttpError(409, "busy", "a demo run is already in progress");
+  if (!env.operatorSecret || !env.demoCustomerSecret) {
+    throw new HttpError(503, "low_funds", "demo paused: low test funds", {
+      requiredUsdc: "7.00",
+    });
   }
-  markStaleDemoRunsFailed(activeRunId);
-  runStartLock = true;
-  try {
-    const nowSec = Math.floor(Date.now() / 1000);
-    const lastRaw = getKv("last_demo_run_at");
-    const lastRun = getLatestDemoRun();
-    const lastAt = lastRaw ? Number(lastRaw) : lastRun?.at ?? null;
-    if (lastAt !== null && Number.isFinite(lastAt)) {
-      const elapsedMs = Date.now() - lastAt * 1000;
-      if (elapsedMs < env.cooldownMs) {
-        const retryAfterS = Math.max(1, Math.ceil((env.cooldownMs - elapsedMs) / 1000));
-        throw new HttpError(429, "cooldown", `wait ${retryAfterS}s before the next demo run`, {
-          retryAfterS,
-        });
-      }
-    }
 
-    const dayStart = Math.floor(nowSec / 86_400) * 86_400;
-    const usedToday = countDemoRunsSince(dayStart);
-    if (usedToday >= env.dailyRuns) {
+  const health = await getHealthSnapshot();
+  if (health.contract.error) {
+    throw new HttpError(502, "rpc_error", "testnet RPC unavailable. Try again.");
+  }
+  if (health.contract.paused) {
+    throw new HttpError(409, "paused", "the contract is paused. Try again later.");
+  }
+  if (health.lowFunds) {
+    throw new HttpError(503, "low_funds", "demo paused: low test funds", {
+      requiredUsdc: "7.00",
+    });
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const claim = claimDemoRun({
+    nowSec,
+    ip,
+    cooldownMs: env.cooldownMs,
+    dailyRuns: env.dailyRuns,
+    ipDailyRuns: env.ipDailyRuns,
+  });
+  if (!claim.ok) {
+    if (claim.reason === "busy") {
+      throw new HttpError(409, "busy", "a demo run is already in progress");
+    }
+    if (claim.reason === "cooldown" || claim.reason === "ip_cooldown") {
+      throw new HttpError(429, "cooldown", `wait ${claim.retryAfterS}s before the next demo run`, {
+        retryAfterS: claim.retryAfterS,
+      });
+    }
+    if (claim.reason === "daily_limit") {
       throw new HttpError(429, "daily_limit", "daily demo limit reached. Try again tomorrow (UTC).", {
         dailyLimit: env.dailyRuns,
       });
     }
-
-    if (!env.operatorSecret || !env.demoCustomerSecret) {
-      throw new HttpError(503, "low_funds", "demo paused: low test funds", {
-        requiredUsdc: "7.00",
-      });
-    }
-
-    const health = await getHealthSnapshot();
-    if (health.contract.error) {
-      throw new HttpError(502, "rpc_error", "testnet RPC unavailable. Try again.");
-    }
-    if (health.contract.paused) {
-      throw new HttpError(409, "paused", "the contract is paused. Try again later.");
-    }
-    if (health.lowFunds) {
-      throw new HttpError(503, "low_funds", "demo paused: low test funds", {
-        requiredUsdc: "7.00",
-      });
-    }
-
-    const runId = insertDemoRun(nowSec);
-    // Store cooldown time and the active run id before the first await inside the background job.
-    setKv("last_demo_run_at", String(nowSec));
-    activeRunId = runId;
-    runStartLock = false;
-    void runDemo(runId).catch(() => {
-      activeRunId = null;
+    throw new HttpError(429, "daily_limit", "your daily demo limit reached. Try again tomorrow (UTC).", {
+      dailyLimit: claim.dailyLimit,
     });
-    return { runId };
-  } catch (error) {
-    runStartLock = false;
-    throw error;
   }
+
+  void runDemo(claim.runId).catch(() => {
+    // The run row is marked failed inside runDemo.
+  });
+  return { runId: claim.runId };
 }
 
 function summaryOf(row: {
@@ -384,9 +371,10 @@ function summaryOf(row: {
   };
 }
 
-export async function getDemoState(): Promise<DemoStateDto> {
+export async function getDemoState(ip: string): Promise<DemoStateDto> {
   const env = getEnv();
-  markStaleDemoRunsFailed(activeRunId);
+  const nowSec = Math.floor(Date.now() / 1000);
+  markStaleDemoRunsFailed(nowSec - STALE_RUN_SECONDS);
   const latest = getLatestDemoRun();
   let run: DemoRunDto | null = null;
   if (latest) {
@@ -403,7 +391,7 @@ export async function getDemoState(): Promise<DemoStateDto> {
     };
   }
   const recent = listDemoRuns(10).map(summaryOf);
-  const health = await getHealthSnapshot();
+  const health = toPublicHealth(await getHealthSnapshot());
 
   let simulator: SimulatorStateDto | null = null;
   if (run?.leaseId) {
@@ -417,23 +405,27 @@ export async function getDemoState(): Promise<DemoStateDto> {
     }
   }
 
-  const nowSec = Math.floor(Date.now() / 1000);
-  const lastRaw = getKv("last_demo_run_at");
-  const lastAt = lastRaw ? Number(lastRaw) : latest?.at ?? null;
+  const lastAt = lastDemoIpRunAt(ip);
   const cooldownRemainingMs =
     lastAt !== null && Number.isFinite(lastAt)
       ? Math.max(0, env.cooldownMs - (Date.now() - lastAt * 1000))
       : 0;
   const dayStart = Math.floor(nowSec / 86_400) * 86_400;
-  const dailyUsed = countDemoRunsSince(dayStart);
+  const globalUsed = countDemoRunsSince(dayStart);
+  const ipUsed = countDemoIpRunsSince(ip, dayStart);
+  const dailyLimit = Math.min(env.dailyRuns, env.ipDailyRuns);
+  const dailyRemaining = Math.max(
+    0,
+    Math.min(env.dailyRuns - globalUsed, env.ipDailyRuns - ipUsed),
+  );
 
   return {
     hostedDemo: env.hostedDemo,
     cooldownMs: env.cooldownMs,
     cooldownRemainingMs,
-    dailyLimit: env.dailyRuns,
-    dailyRemaining: Math.max(0, env.dailyRuns - dailyUsed),
-    active: activeRunId !== null || run?.status === "running",
+    dailyLimit,
+    dailyRemaining,
+    active: run?.status === "running",
     run,
     recent,
     health,

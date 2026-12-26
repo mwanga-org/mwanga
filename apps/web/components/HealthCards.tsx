@@ -1,5 +1,4 @@
-import type { HealthSnapshot } from "@/lib/api";
-import { formatAmount7, shortAddress } from "@/lib/format";
+import type { PublicHealthSnapshot } from "@/lib/api";
 
 function Mark({ tone, label }: { tone: "ok" | "warn" | "err"; label: string }) {
   return (
@@ -10,7 +9,7 @@ function Mark({ tone, label }: { tone: "ok" | "warn" | "err"; label: string }) {
   );
 }
 
-export function HealthCards({ health }: { health: HealthSnapshot }) {
+export function HealthCards({ health }: { health: PublicHealthSnapshot }) {
   const contractOk = Boolean(
     health.contract.matchesAsset && !health.contract.error && health.contract.paused === false,
   );
@@ -32,12 +31,12 @@ export function HealthCards({ health }: { health: HealthSnapshot }) {
       ? "Reading config…"
       : health.contract.paused
         ? "Paused by owner"
-        : health.contract.owner
-          ? `Not paused, owner ${shortAddress(health.contract.owner, 4)}`
-          : "Not paused";
+        : contractOk
+          ? "Not paused, asset matches"
+          : "Contract asset mismatch";
   const assetOk = !health.asset.isTestDollar && health.contract.matchesAsset;
   const operatorXlmOk = health.operator.xlmOk;
-  const customerOk = !health.demoCustomer.low && !health.demoCustomer.error;
+  const customerOk = !health.demoCustomer.low;
   const serviceOk = health.ok && health.db.ok;
 
   return (
@@ -47,9 +46,7 @@ export function HealthCards({ health }: { health: HealthSnapshot }) {
           <span className="health-label">Contract</span>
           <Mark tone={contractTone} label={contractLabel} />
         </div>
-        <span className="health-value mono" title={health.contract.id}>
-          {shortAddress(health.contract.id, 5)}
-        </span>
+        <span className="health-value">Soroban lease</span>
         <span className="health-note">{contractNote}</span>
       </div>
 
@@ -61,7 +58,7 @@ export function HealthCards({ health }: { health: HealthSnapshot }) {
         <span className="health-value">{health.asset.code}</span>
         <span className="health-note">
           {health.contract.matchesAsset
-            ? `${health.asset.decimals} decimals, SAC ${health.asset.sac.slice(0, 6)}…`
+            ? `${health.asset.decimals} decimals`
             : "Contract asset mismatch"}
         </span>
       </div>
@@ -71,12 +68,8 @@ export function HealthCards({ health }: { health: HealthSnapshot }) {
           <span className="health-label">Operator</span>
           <Mark tone={operatorXlmOk ? "ok" : "warn"} label={operatorXlmOk ? "Fees ready" : "Low XLM"} />
         </div>
-        <span className="health-value">
-          {formatAmount7(health.operator.usdc)} <span className="unit">{health.asset.label}</span>
-        </span>
-        <span className="health-note">
-          {formatAmount7(health.operator.xlm, { maxFraction: 2 })} XLM for fees
-        </span>
+        <span className="health-value">{operatorXlmOk ? "Ready" : "Low XLM"}</span>
+        <span className="health-note">The operator pays testnet fees.</span>
       </div>
 
       <div className="health-item">
@@ -88,12 +81,9 @@ export function HealthCards({ health }: { health: HealthSnapshot }) {
           />
         </div>
         <span className="health-value">
-          {formatAmount7(health.demoCustomer.usdc)}{" "}
-          <span className="unit">{health.asset.label}</span>
+          {health.demoCustomer.canRun ? "Ready" : "Paused"}
         </span>
-        <span className="health-note">
-          One run uses 7.00, {formatAmount7(health.demoCustomer.xlm, { maxFraction: 2 })} XLM
-        </span>
+        <span className="health-note">One run uses 7.00 {health.asset.label}.</span>
       </div>
 
       <div className="health-item">
