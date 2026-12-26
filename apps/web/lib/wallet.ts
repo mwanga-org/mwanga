@@ -55,14 +55,34 @@ export async function submitSignedXdr(
   const { rpc, TransactionBuilder } = await import("@stellar/stellar-sdk");
   const server = new rpc.Server(rpcUrl);
   const transaction = TransactionBuilder.fromXDR(signedXdr, networkPassphrase);
-  let sent: Awaited<ReturnType<typeof server.sendTransaction>>;
-  try {
-    sent = await server.sendTransaction(transaction);
-  } catch {
-    throw new Error("Could not send the payment to testnet. Try again.");
+  let sent: Awaited<ReturnType<typeof server.sendTransaction>> | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const candidate = await server.sendTransaction(transaction);
+      if (candidate.status === "ERROR") {
+        throw new Error("Testnet rejected the payment. No money moved.");
+      }
+      if (candidate.status === "TRY_AGAIN_LATER") {
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+          continue;
+        }
+        throw new Error("Testnet is busy. Try again.");
+      }
+      sent = candidate;
+      break;
+    } catch (error) {
+      if (error instanceof Error && /testnet rejected|testnet is busy/i.test(error.message)) {
+        throw error;
+      }
+      if (attempt === 2) {
+        throw new Error("Could not send the payment to testnet. Try again.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
   }
-  if (sent.status === "ERROR") {
-    throw new Error("Testnet rejected the payment. No money moved.");
+  if (!sent) {
+    throw new Error("Testnet did not accept the payment. Try again.");
   }
   const hash = sent.hash;
   const deadline = Date.now() + 90_000;

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { assertSameOrigin, getClientIp } from "@/lib/auth";
 import { getDeviceByLeaseId } from "@/lib/db";
 import { HttpError, parseLeaseId, readJsonBody, routeError } from "@/lib/http";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { enterSimulatorToken } from "@/lib/simulator-store";
 
 export const runtime = "nodejs";
@@ -15,6 +17,9 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, context: RouteContext): Promise<NextResponse> {
   try {
+    assertSameOrigin(request);
+    const ip = getClientIp(request);
+    checkRateLimit(`sim-enter:${ip}`, 60, 60_000);
     const params = await context.params;
     const leaseId = parseLeaseId(params.id);
     const body = await readJsonBody(request);

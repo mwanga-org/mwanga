@@ -116,6 +116,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
       try {
         const issuedDays = await postJson<IssueResponseDto>(`/api/leases/${leaseId}/issue`, {
           kind: "days",
+          paymentTxHash: paymentHash,
         });
         const daysCard: TokenCardData = {
           seq: issuedDays.seq,
@@ -158,7 +159,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
         try {
           const issuedOwnership = await postJson<IssueResponseDto>(
             `/api/leases/${leaseId}/issue`,
-            { kind: "ownership" },
+            { kind: "ownership", paymentTxHash: paymentHash },
           );
           const ownCard: TokenCardData = {
             seq: issuedOwnership.seq,

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { ContractCallError } from "@mwanga/sdk";
 
+const MAX_JSON_BODY_BYTES = 8 * 1024;
+
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
@@ -79,8 +81,24 @@ export function routeError(error: unknown, context: string): NextResponse {
 }
 
 export async function readJsonBody(request: Request): Promise<unknown> {
+  const lengthHeader = request.headers.get("content-length");
+  if (lengthHeader && Number(lengthHeader) > MAX_JSON_BODY_BYTES) {
+    throw new HttpError(413, "bad_input", "request body is too large");
+  }
+  let text: string;
   try {
-    return await request.json();
+    text = await request.text();
+  } catch {
+    throw new HttpError(400, "bad_input", "request body must be JSON");
+  }
+  if (Buffer.byteLength(text, "utf8") > MAX_JSON_BODY_BYTES) {
+    throw new HttpError(413, "bad_input", "request body is too large");
+  }
+  if (!text.trim()) {
+    throw new HttpError(400, "bad_input", "request body must be JSON");
+  }
+  try {
+    return JSON.parse(text);
   } catch {
     throw new HttpError(400, "bad_input", "request body must be JSON");
   }

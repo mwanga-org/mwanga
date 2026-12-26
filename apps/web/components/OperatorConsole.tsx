@@ -7,7 +7,14 @@ import type {
   IssueResponseDto,
   LeaseListItemDto,
 } from "@/lib/api";
-import { describeError, getJson, peekPreloadedJson, postJson } from "@/lib/api";
+import {
+  describeError,
+  getJson,
+  getStoredOperatorKey,
+  peekPreloadedJson,
+  postJson,
+  setStoredOperatorKey,
+} from "@/lib/api";
 import { formatAmount7, shortAddress, statusLabel, tokenKindLabel } from "@/lib/format";
 import { CreateLeaseForm } from "./CreateLeaseForm";
 import { TokenCard, type TokenCardData } from "./TokenCard";
@@ -30,6 +37,8 @@ export function OperatorConsole({
   const [notice, setNotice] = useState("");
   const [issuing, setIssuing] = useState<string | null>(null);
   const [lastIssued, setLastIssued] = useState<{ leaseId: number; token: TokenCardData } | null>(null);
+  const [hasKey, setHasKey] = useState(false);
+  const [keyInput, setKeyInput] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -44,8 +53,25 @@ export function OperatorConsole({
   }, []);
 
   useEffect(() => {
+    setHasKey(Boolean(getStoredOperatorKey()));
     void refresh();
   }, [refresh]);
+
+  function handleSaveKey(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setStoredOperatorKey(keyInput);
+    setHasKey(Boolean(keyInput.trim()));
+    setKeyInput("");
+    setError("");
+    void refresh();
+  }
+
+  function handleSignOut() {
+    setStoredOperatorKey("");
+    setHasKey(false);
+    setLastIssued(null);
+    void refresh();
+  }
 
   async function handleIssue(item: LeaseListItemDto, kind: "days" | "ownership") {
     const key = `${item.id}:${kind}`;
@@ -95,7 +121,45 @@ export function OperatorConsole({
         </div>
       </div>
 
-      <CreateLeaseForm defaultCustomer={demoCustomer} assetLabel={assetLabel} onCreated={handleCreated} />
+      <section className="panel">
+        <div className="panel-head">
+          <h2 className="panel-title">Operator access</h2>
+          {hasKey ? (
+            <button className="btn btn-ghost btn-sm" type="button" onClick={handleSignOut}>
+              Sign out
+            </button>
+          ) : null}
+        </div>
+        {hasKey ? (
+          <p className="muted small">
+            Access key is saved in this browser tab. Lease creation and token issue are unlocked.
+          </p>
+        ) : (
+          <form onSubmit={handleSaveKey} className="form-actions">
+            <label className="field">
+              <span>Operator access key</span>
+              <input
+                type="password"
+                value={keyInput}
+                onChange={(event) => setKeyInput(event.target.value)}
+                autoComplete="off"
+                placeholder="OPERATOR_API_KEY"
+              />
+            </label>
+            <button className="btn btn-primary" type="submit" disabled={!keyInput.trim()}>
+              Unlock operator actions
+            </button>
+            <p className="muted small">
+              Without the key the ledger is read-only. Customers can still pay and get tokens on
+              the pay page.
+            </p>
+          </form>
+        )}
+      </section>
+
+      {hasKey ? (
+        <CreateLeaseForm defaultCustomer={demoCustomer} assetLabel={assetLabel} onCreated={handleCreated} />
+      ) : null}
 
       <section className="panel table-panel">
         <div className="panel-head">
