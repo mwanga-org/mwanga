@@ -9,7 +9,7 @@
 
 ## 1. What the contract guarantees
 
-These rules are enforced by `mwanga-lease` and covered by the 25 contract unit tests and the testnet `e2e` negative checks.
+These rules are enforced by `mwanga-lease` and covered by the 26 contract unit tests and the testnet `e2e` negative checks.
 
 - **Payment destination.** In `pay`, the receiver is `lease.operator`, fixed at lease creation. No caller can redirect a payment.
 - **Payer identity.** Only `lease.customer` can pay. Both the Soroban auth check and the address equality check must pass. A third party cannot pay for, or take over, a lease.
@@ -45,8 +45,10 @@ These rules are enforced by `mwanga-lease` and covered by the 25 contract unit t
 | Replay of an old token? | The official `Meter` returns `used` (`value = -2`); no days are added. |
 | Stale count read by the service? | The contract rejects the count; the service re-reads once and recomputes. |
 | Device key leak | The API never returns the key; logs never include it; pages never include it; keys are never put on-chain or in docs. The demo uses test keys. |
-| Spam leases or tokens | Each lease and token costs a network fee paid by the creator. There is no subsidy. |
-| Demo drained by repeated clicks | One run at a time, 30 s cooldown, daily cap (`DEMO_DAILY_RUNS`, default 20), and a low-funds guard that pauses the button. |
+| Spam leases or tokens | Each lease and token costs a network fee paid by the creator. There is no subsidy. Operator-signed API routes require the `OPERATOR_API_KEY` header (timing-safe compare), and the contract caps lease index lists. |
+| Demo drained by repeated clicks | One run at a time, 30 s cooldown per visitor, per-IP daily cap (`DEMO_IP_DAILY_RUNS`, default 5), total daily cap (`DEMO_DAILY_RUNS`, default 20), and a low-funds guard that pauses the button. Limits are claimed in one SQLite transaction. |
+| Unauthorised token issue | Manual issue needs the operator key. The pay page sends the payment transaction hash; the server verifies on testnet that the tx is a successful `pay` call on this contract, for this lease, from the lease customer. |
+| Simulator lockout spam | The simulator entry route checks the request origin and applies a per-IP rate limit (60 per minute). |
 | Phishing on `/pay/[id]` | The pay page shows the exact operator address, amount, lease id and device hash prefix. The wallet shows the receiver. Customers should check the receiver. |
 | Secret leak in git | `.env` and `data/` are gitignored; `deployments/testnet.json` has public addresses only; CI uses no secrets. |
 | Secret or device key in docs/logs | Checked by a scan for `.env` secret values and device keys before submission; no device keys or secret values are present in the repository docs. |
@@ -56,14 +58,19 @@ These rules are enforced by `mwanga-lease` and covered by the 25 contract unit t
 - `.env` and `.env.*` are ignored, except `.env.example`, which contains names and safe defaults only.
 - `data/` (local SQLite, including test device keys) is ignored. No `data/` file is committed.
 - `.env` secret values checked: `OPERATOR_SECRET`, `DEMO_CUSTOMER_SECRET`. Both are testnet-only keys. `DEPLOY_SECRET` is for deployment scripts only and is never set on the host.
-- Device keys live in `devices.device_key_hex` in SQLite. They are never returned by an API, never put in a page, never logged, never put in an event or on-chain, and never put in docs or evidence.
+- Device keys live in `devices.device_key_hex` in SQLite, encrypted with AES-256-GCM (`enc:v1:...`) using a key from `DEVICE_KEY_ENC_KEY` or derived from `OPERATOR_SECRET`. Older plaintext rows are migrated on first read. Keys are never returned by an API, never put in a page, never logged, never put in an event or on-chain, and never put in docs or evidence.
+- `.railwayignore` and `.dockerignore` exclude `.env`, `.env.*`, `data/`, `.next/`, `node_modules/` and build output.
+- `/api/leases` is limited to 50 rows with a 5 s cache, and device fields are returned only to a caller with the operator key.
+- `/api/demo/state` returns a minimal health view (no balances, addresses, secret flags or raw error text). `/api/health` returns HTTP 503 when `ok` is false.
+- Request bodies are limited to 8 KB. Responses set `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`.
+- `npm run backup` writes an encrypted SQLite snapshot; restore checks SQLite integrity and required tables first.
 - `deployments/testnet.json` records only public network data: contract id, owner, operator, demo customer, asset and demo terms.
 - The hosted demo uses two server-side testnet keys and persistent SQLite on a mounted disk. Never run hosted SQLite on a serverless or ephemeral filesystem.
 - CI (`.github/workflows/ci.yml`) runs with no repository secrets.
 
 ## 5. Controls checked by tests and scripts
 
-- **Contract unit tests:** 25 tests pass for auth, customer/operator equality, payment moves, zero contract balance, credit bounds, count parity and jump, ownership preconditions, cancel rules, pause rules, views and TTL extension.
+- **Contract unit tests:** 26 tests pass for auth, customer/operator equality, payment moves, zero contract balance, credit bounds, count parity and jump, ownership preconditions, cancel rules, pause rules, views, TTL extension and the index cap.
 - **Protocol flow:** `npm run e2e` passes on testnet twice in a row and again after review. It checks the full days and ownership flow, replay rejection, and negative simulations for wrong count, overpay (exceed lease), non-operator and non-customer. It also checks lease cancellation on an unpaid lease.
 - **Token self-test:** `npm run doctor` generates a throwaway key and checks that the days token is accepted and the 998 token disables PAYGo.
 - **Simulator:** uses the official OpenPAYGO `Meter`; replay returns `old token` with `value = -2`; accepted history excludes used and invalid tokens.
@@ -77,7 +84,10 @@ These rules are enforced by `mwanga-lease` and covered by the 25 contract unit t
 - No third-party audit. Do not call this contract audited, production-ready or bank-grade.
 - Testnet only. Testnet USDC has no value. There is no mainnet deployment.
 - No real hardware. The device is a server-side simulator that runs the official OpenPAYGO decoder. No firmware, keypad, BLE, GSM or WiFi device was tested.
-- Device keys in the demo are test keys in plain SQLite. A live service would need a KMS/HSM, per-operator key isolation and operational controls.
+- Device keys are test keys encrypted at rest in SQLite with a key derived from the server environment. A live service would need a KMS/HSM, per-operator key isolation, key rotation and operational controls.
+- The contract owner is fixed at deploy; there is no `transfer_owner` function. To change the owner, deploy a new contract instance.
+- The testnet contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` was deployed before the index cap and view TTL extensions. Those source changes need a redeploy to take effect on testnet.
+- Backups are scripted (`npm run backup`) but no scheduler runs on the host. Run it manually or from a host timer.
 - The contract does not verify token digits. The operator is trusted to generate valid tokens and deliver them after payment.
 - No payment watcher. Payments outside the pay page need manual operator token issuance.
 - No refunds, chargebacks, escrow or dispute process on-chain.

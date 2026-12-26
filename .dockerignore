@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+data
+node_modules
+.next
+target
+contracts/target
+*.tsbuildinfo
+.claude

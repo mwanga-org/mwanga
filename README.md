@@ -64,10 +64,14 @@ Environment names (no secret values are listed here):
 | `RPC_URL`, `HORIZON_URL` | Stellar testnet RPC and Horizon endpoints |
 | `OPERATOR_SECRET` | Testnet operator secret key; server-signed leases/tokens and hosted demo. Test-only; never commit or log. |
 | `DEMO_CUSTOMER_SECRET` | Testnet demo customer secret key; used by server-signed demo payments. Test-only; never commit or log. |
+| `OPERATOR_API_KEY` | 16+ character key for the operator console and operator-signed API routes (`POST /api/leases`, manual token issue). Without it those routes stay locked. |
+| `DEVICE_KEY_ENC_KEY` | Optional 32-byte hex key (64 hex chars) for device-key encryption at rest. If unset, a key is derived from `OPERATOR_SECRET`. |
 | `DATA_DIR` | SQLite data directory (default `./data`; hosted `/data`) |
 | `PORT`, `PUBLIC_URL` | Local/hosted server port and public URL |
 | `HOSTED_DEMO` | `1` enables the hosted demo page and run API |
-| `DEMO_DAILY_RUNS`, `DEMO_COOLDOWN_MS` | Hosted demo daily run cap (default 20) and cooldown (default 30000 ms) |
+| `DEMO_DAILY_RUNS`, `DEMO_COOLDOWN_MS` | Hosted demo total daily run cap (default 20) and cooldown (default 30000 ms) |
+| `DEMO_IP_DAILY_RUNS` | Per-visitor daily demo run cap (default 5) |
+| `BACKUP_KEY` | Optional 64-hex key for `npm run backup`; if unset, a key is derived from `OPERATOR_SECRET`. |
 | `DEPLOY_SECRET` | Deployment scripts only. Never set on the host. |
 | `E2E_TIMEOUT_MS` | `e2e` script timeout (default 180000 ms) |
 
@@ -84,14 +88,19 @@ Other commands:
 | `npm run doctor` | 10 local checks: deployment JSON, RPC/Horizon, contract config, asset decimals, balances, DB writable, seed device row, token self-test. Exit 1 on failure. |
 | `npm run doctor -- --remote <url>` | Also checks hosted `/api/health` (11 checks). |
 | `npm run e2e` | Fresh leases and devices on testnet, full pay/issue/simulator flow, replay rejection, negative simulation checks, and appends evidence. |
+| `npm run backup` | Writes an encrypted SQLite snapshot to `data/backups/` (or `--out <dir>`). Use `npm run backup -- --restore <file> --to <dir>` to verify and restore. |
 | `npm run verify-tokens` | Runs 80 official OpenPAYGO vectors, the lifecycle scenario and golden fixtures. |
 | `npm run typecheck`, `npm test`, `npm run build` | SDK and web typecheck, SDK vitest plus 25 contract tests, and production build. |
 
 Testnet sequence from an operator machine: `npm run fund` → `npm run seed` → `npm run doctor` → `npm run e2e` → `npm run fund` (to recycle the 7.00 testnet USDC spent by `e2e` back to the demo customer). Hosted check: `npm run doctor -- --remote https://mwanga.up.railway.app`.
 
-Hosted mode uses one Node process with a persistent disk: `HOSTED_DEMO=1`, `DATA_DIR=/data`, SQLite at `$DATA_DIR/mwanga.db`. Do not run hosted SQLite on a serverless or ephemeral filesystem. Never set `DEPLOY_SECRET` on the host.
+Hosted mode uses one Node process with a persistent disk: `HOSTED_DEMO=1`, `DATA_DIR=/data`, SQLite at `$DATA_DIR/mwanga.db`. Do not run hosted SQLite on a serverless or ephemeral filesystem. Never set `DEPLOY_SECRET` on the host. Build, start, health check and restart settings live in the Railway service settings; the repo no longer uses `railway.json`.
 
-Hosted demo limits: one run at a time, 30 s cooldown and `DEMO_DAILY_RUNS` (20) per day. The button pauses when test funds are low. A run takes about 27–29 s and six testnet transactions. Each run spends 7.00 testnet USDC from the demo customer; `npm run fund` moves it back from the operator to hold the 50.00 target.
+Hosted demo limits: one run at a time, 30 s cooldown per visitor, `DEMO_IP_DAILY_RUNS` (5) per visitor per day and `DEMO_DAILY_RUNS` (20) per day in total. The limits use the client IP from `x-forwarded-for`. The button pauses when test funds are low. A run takes about 27–29 s and six testnet transactions. Each run spends 7.00 testnet USDC from the demo customer; `npm run fund` moves it back from the operator to hold the 50.00 target.
+
+Operator access: `/operator` asks for `OPERATOR_API_KEY` and keeps it only in the browser tab. Without the key, the ledger is read-only and lease creation and manual token issue stay locked. The pay page issues tokens with the payment transaction hash, which the server verifies on testnet against the lease and customer. The simulator accepts tokens from the same origin with a per-IP rate limit. Device keys are encrypted at rest with AES-256-GCM (key from `DEVICE_KEY_ENC_KEY` or derived from `OPERATOR_SECRET`). The hosted server response includes security headers (frame deny, nosniff, referrer policy, HSTS).
+
+Backup and restore: `npm run backup` writes an encrypted SQLite snapshot to `data/backups/` (mode 600). Restore checks the SQLite integrity and required tables before it writes. Run it from a host timer or by hand; the hosted demo does not run a backup scheduler.
 
 ## Evidence
 
