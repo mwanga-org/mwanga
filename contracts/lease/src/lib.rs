@@ -16,8 +16,8 @@ use crate::events::{
 use crate::rules::{
     is_valid_days_count, is_valid_device_hash, is_valid_next_count, is_valid_ownership_count,
     is_valid_price, is_valid_start_count, is_valid_total_days, payment_amount,
-    MAX_DAYS_PER_PAYMENT, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE, MIN_DAYS_PER_PAYMENT, MIN_TOKEN_DAYS,
-    OWNERSHIP_VALUE, TTL_EXTEND_TO, TTL_THRESHOLD,
+    MAX_DAYS_PER_PAYMENT, MAX_INDEX_ENTRIES, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE, MIN_DAYS_PER_PAYMENT,
+    MIN_TOKEN_DAYS, OWNERSHIP_VALUE, TTL_EXTEND_TO, TTL_THRESHOLD,
 };
 use crate::types::{Config, DataKey, Lease, Status, TokenKind, TokenRecord};
 
@@ -108,27 +108,32 @@ impl MwangaLease {
             .set(&DataKey::NextLeaseId, &next_id);
         Self::extend_key(&env, &DataKey::NextLeaseId);
 
+        // Cap index vectors so a third party cannot grow them without bound.
         let mut operator_leases: Vec<u64> = env
             .storage()
             .persistent()
             .get(&DataKey::OperatorLeases(operator.clone()))
             .unwrap_or_else(|| Vec::<u64>::new(&env));
-        operator_leases.push_back(id);
-        env.storage()
-            .persistent()
-            .set(&DataKey::OperatorLeases(operator.clone()), &operator_leases);
-        Self::extend_key(&env, &DataKey::OperatorLeases(operator.clone()));
+        if operator_leases.len() < MAX_INDEX_ENTRIES {
+            operator_leases.push_back(id);
+            env.storage()
+                .persistent()
+                .set(&DataKey::OperatorLeases(operator.clone()), &operator_leases);
+            Self::extend_key(&env, &DataKey::OperatorLeases(operator.clone()));
+        }
 
         let mut customer_leases: Vec<u64> = env
             .storage()
             .persistent()
             .get(&DataKey::CustomerLeases(customer.clone()))
             .unwrap_or_else(|| Vec::<u64>::new(&env));
-        customer_leases.push_back(id);
-        env.storage()
-            .persistent()
-            .set(&DataKey::CustomerLeases(customer.clone()), &customer_leases);
-        Self::extend_key(&env, &DataKey::CustomerLeases(customer.clone()));
+        if customer_leases.len() < MAX_INDEX_ENTRIES {
+            customer_leases.push_back(id);
+            env.storage()
+                .persistent()
+                .set(&DataKey::CustomerLeases(customer.clone()), &customer_leases);
+            Self::extend_key(&env, &DataKey::CustomerLeases(customer.clone()));
+        }
 
         Self::extend_instance(&env);
         LeaseCreated {
@@ -318,19 +323,28 @@ impl MwangaLease {
     }
 
     pub fn get_config(env: Env) -> Config {
-        Self::load_config(&env)
+        let config = Self::load_config(&env);
+        Self::extend_key(&env, &DataKey::Config);
+        Self::extend_instance(&env);
+        config
     }
 
     pub fn get_lease(env: Env, lease_id: u64) -> Result<Lease, Error> {
-        Self::load_lease(&env, lease_id)
+        let lease = Self::load_lease(&env, lease_id)?;
+        Self::extend_instance(&env);
+        Ok(lease)
     }
 
     pub fn get_token(env: Env, lease_id: u64, seq: u32) -> Result<TokenRecord, Error> {
         Self::load_lease(&env, lease_id)?;
-        env.storage()
+        let record = env
+            .storage()
             .persistent()
             .get(&DataKey::Token(lease_id, seq))
-            .ok_or(Error::LeaseNotFound)
+            .ok_or(Error::LeaseNotFound)?;
+        Self::extend_key(&env, &DataKey::Token(lease_id, seq));
+        Self::extend_instance(&env);
+        Ok(record)
     }
 
     pub fn list_tokens(env: Env, lease_id: u64) -> Result<Vec<TokenRecord>, Error> {
@@ -342,23 +356,39 @@ impl MwangaLease {
                 .persistent()
                 .get(&DataKey::Token(lease_id, seq))
                 .ok_or(Error::LeaseNotFound)?;
+            Self::extend_key(&env, &DataKey::Token(lease_id, seq));
             records.push_back(record);
         }
+        Self::extend_instance(&env);
         Ok(records)
     }
 
     pub fn list_operator_leases(env: Env, operator: Address) -> Vec<u64> {
-        env.storage()
+        let key = DataKey::OperatorLeases(operator);
+        let leases: Vec<u64> = env
+            .storage()
             .persistent()
-            .get(&DataKey::OperatorLeases(operator))
-            .unwrap_or_else(|| Vec::<u64>::new(&env))
+            .get(&key)
+            .unwrap_or_else(|| Vec::<u64>::new(&env));
+        if env.storage().persistent().has(&key) {
+            Self::extend_key(&env, &key);
+        }
+        Self::extend_instance(&env);
+        leases
     }
 
     pub fn list_customer_leases(env: Env, customer: Address) -> Vec<u64> {
-        env.storage()
+        let key = DataKey::CustomerLeases(customer);
+        let leases: Vec<u64> = env
+            .storage()
             .persistent()
-            .get(&DataKey::CustomerLeases(customer))
-            .unwrap_or_else(|| Vec::<u64>::new(&env))
+            .get(&key)
+            .unwrap_or_else(|| Vec::<u64>::new(&env));
+        if env.storage().persistent().has(&key) {
+            Self::extend_key(&env, &key);
+        }
+        Self::extend_instance(&env);
+        leases
     }
 
     pub fn lease_count(env: Env) -> u64 {
@@ -367,21 +397,29 @@ impl MwangaLease {
             .persistent()
             .get(&DataKey::NextLeaseId)
             .unwrap_or(1);
+        Self::extend_key(&env, &DataKey::NextLeaseId);
+        Self::extend_instance(&env);
         next_id.saturating_sub(1)
     }
 
     fn load_config(env: &Env) -> Config {
-        env.storage()
+        let config: Config = env
+            .storage()
             .persistent()
             .get(&DataKey::Config)
-            .expect("config not initialized")
+            .expect("config not initialized");
+        Self::extend_key(env, &DataKey::Config);
+        config
     }
 
     fn load_lease(env: &Env, lease_id: u64) -> Result<Lease, Error> {
-        env.storage()
+        let lease: Lease = env
+            .storage()
             .persistent()
             .get(&DataKey::Lease(lease_id))
-            .ok_or(Error::LeaseNotFound)
+            .ok_or(Error::LeaseNotFound)?;
+        Self::extend_key(env, &DataKey::Lease(lease_id));
+        Ok(lease)
     }
 
     fn extend_key(env: &Env, key: &DataKey) {
