@@ -132,10 +132,32 @@ export interface HealthSnapshot {
     error?: string;
   };
   db: { ok: boolean; error?: string };
-  secrets: {
-    operatorConfigured: boolean;
-    demoCustomerConfigured: boolean;
+  lowFunds: boolean;
+  errors: string[];
+}
+
+export interface PublicHealthSnapshot {
+  ok: boolean;
+  hostedDemo: boolean;
+  contract: {
+    paused: boolean | null;
+    matchesAsset: boolean;
+    error?: string;
   };
+  asset: {
+    code: string;
+    label: string;
+    isTestDollar: boolean;
+    decimals: number;
+  };
+  operator: {
+    xlmOk: boolean;
+  };
+  demoCustomer: {
+    canRun: boolean;
+    low: boolean;
+  };
+  db: { ok: boolean };
   lowFunds: boolean;
   errors: string[];
 }
@@ -187,7 +209,7 @@ export interface DemoStateDto {
   active: boolean;
   run: DemoRunDto | null;
   recent: DemoRunSummaryDto[];
-  health: HealthSnapshot;
+  health: PublicHealthSnapshot;
   simulator: SimulatorStateDto | null;
 }
 
@@ -216,6 +238,33 @@ async function parseBody(response: Response): Promise<Record<string, unknown>> {
   }
 }
 
+const OPERATOR_KEY_STORAGE = "mwanga-operator-key";
+
+export function getStoredOperatorKey(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = window.sessionStorage.getItem(OPERATOR_KEY_STORAGE);
+    return value && value.trim() ? value.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredOperatorKey(key: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (key.trim()) window.sessionStorage.setItem(OPERATOR_KEY_STORAGE, key.trim());
+    else window.sessionStorage.removeItem(OPERATOR_KEY_STORAGE);
+  } catch {
+    // Session storage can be unavailable in private modes.
+  }
+}
+
+function authHeaders(): Record<string, string> {
+  const key = getStoredOperatorKey();
+  return key ? { authorization: `Bearer ${key}` } : {};
+}
+
 export async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -223,6 +272,7 @@ export async function requestJson<T>(url: string, init?: RequestInit): Promise<T
       cache: "no-store",
       ...init,
       headers: {
+        ...authHeaders(),
         ...(init?.body ? { "content-type": "application/json" } : {}),
         ...(init?.headers ?? {}),
       },
@@ -265,7 +315,7 @@ export async function preloadJson(url: string): Promise<void> {
   try {
     const response = await fetch(url, {
       cache: "no-store",
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", ...authHeaders() },
     });
     if (!response.ok) return;
     const data: unknown = await response.json();

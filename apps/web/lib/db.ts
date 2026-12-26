@@ -1,6 +1,13 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import {
+  canEncryptDeviceKeys,
+  decryptDeviceKey,
+  encryptDeviceKey,
+  isEncryptedDeviceKey,
+  isPlainDeviceKey,
+} from "./crypto";
 import { getEnv } from "./env";
 
 export interface LeaseRow {
@@ -33,6 +40,14 @@ export interface DemoRunRow {
   steps_json: string;
   error: string | null;
 }
+
+export type DemoClaimResult =
+  | { ok: true; runId: number }
+  | { ok: false; reason: "busy" }
+  | { ok: false; reason: "cooldown"; retryAfterS: number }
+  | { ok: false; reason: "ip_cooldown"; retryAfterS: number }
+  | { ok: false; reason: "daily_limit" }
+  | { ok: false; reason: "ip_daily_limit"; dailyLimit: number };
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS leases (
@@ -67,6 +82,17 @@ CREATE TABLE IF NOT EXISTS demo_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_demo_runs_at ON demo_runs(at DESC);
 
+CREATE TABLE IF NOT EXISTS demo_ip_runs (
+  ip TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_demo_ip_runs ON demo_ip_runs(ip, at DESC);
+
+CREATE TABLE IF NOT EXISTS lease_locks (
+  lease_id INTEGER PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -95,8 +121,22 @@ function asLeaseRow(value: unknown): LeaseRow | null {
   return value ? (value as LeaseRow) : null;
 }
 
-function asDeviceRow(value: unknown): DeviceRow | null {
-  return value ? (value as DeviceRow) : null;
+function hydrateDeviceRow(value: unknown): DeviceRow | null {
+  if (!value) return null;
+  const row = value as DeviceRow;
+  const stored = row.device_key_hex;
+  if (isEncryptedDeviceKey(stored)) {
+    return { ...row, device_key_hex: decryptDeviceKey(stored) };
+  }
+  if (isPlainDeviceKey(stored) && canEncryptDeviceKeys()) {
+    try {
+      const encrypted = encryptDeviceKey(stored);
+      getDb().prepare("UPDATE devices SET device_key_hex = ? WHERE id = ?").run(encrypted, row.id);
+    } catch {
+      // Keep the legacy row readable if migration fails.
+    }
+  }
+  return row;
 }
 
 function asDemoRunRow(value: unknown): DemoRunRow | null {
@@ -107,8 +147,11 @@ export function getLeaseRow(id: number): LeaseRow | null {
   return asLeaseRow(getDb().prepare("SELECT * FROM leases WHERE id = ?").get(id));
 }
 
-export function listLeaseRows(): LeaseRow[] {
-  return getDb().prepare("SELECT * FROM leases ORDER BY id DESC").all() as unknown as LeaseRow[];
+export function listLeaseRows(limit = 50): LeaseRow[] {
+  const capped = Math.min(Math.max(1, Math.floor(limit)), 50);
+  return getDb()
+    .prepare("SELECT * FROM leases ORDER BY id DESC LIMIT ?")
+    .all(capped) as unknown as LeaseRow[];
 }
 
 export function insertLeaseWithDevice(
@@ -130,6 +173,7 @@ export function insertLeaseWithDevice(
   },
 ): void {
   const db = getDb();
+  const storedKey = encryptDeviceKey(device.keyHex);
   db.exec("BEGIN IMMEDIATE");
   try {
     db.prepare(
@@ -152,7 +196,7 @@ export function insertLeaseWithDevice(
       device.id,
       lease.id,
       device.serial,
-      device.keyHex,
+      storedKey,
       device.startingCode,
       device.startCount,
       lease.createdAt,
@@ -173,11 +217,11 @@ export function updateLeaseSynced(id: number, at: number): void {
 }
 
 export function getDeviceByLeaseId(leaseId: number): DeviceRow | null {
-  return asDeviceRow(getDb().prepare("SELECT * FROM devices WHERE lease_id = ?").get(leaseId));
+  return hydrateDeviceRow(getDb().prepare("SELECT * FROM devices WHERE lease_id = ?").get(leaseId));
 }
 
 export function getDeviceById(id: string): DeviceRow | null {
-  return asDeviceRow(getDb().prepare("SELECT * FROM devices WHERE id = ?").get(id));
+  return hydrateDeviceRow(getDb().prepare("SELECT * FROM devices WHERE id = ?").get(id));
 }
 
 export function parseEnteredTokens(raw: string): string[] {
@@ -219,6 +263,38 @@ export function appendEnteredToken(deviceId: string, token: string): void {
   }
 }
 
+export function acquireLeaseLock(leaseId: number, ttlMs: number): boolean {
+  const db = getDb();
+  const now = Date.now();
+  const expiresAt = now + ttlMs;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const row = db
+      .prepare("SELECT expires_at FROM lease_locks WHERE lease_id = ?")
+      .get(leaseId) as { expires_at: number } | undefined;
+    if (row && row.expires_at > now) {
+      db.exec("ROLLBACK");
+      return false;
+    }
+    db.prepare(
+      "INSERT INTO lease_locks (lease_id, expires_at) VALUES (?, ?) ON CONFLICT(lease_id) DO UPDATE SET expires_at = excluded.expires_at",
+    ).run(leaseId, expiresAt);
+    db.exec("COMMIT");
+    return true;
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // Ignore rollback failure.
+    }
+    throw error;
+  }
+}
+
+export function releaseLeaseLock(leaseId: number): void {
+  getDb().prepare("DELETE FROM lease_locks WHERE lease_id = ?").run(leaseId);
+}
+
 export function getKv(key: string): string | null {
   const row = getDb().prepare("SELECT value FROM kv WHERE key = ?").get(key) as
     | { value: string }
@@ -237,6 +313,91 @@ export function insertDemoRun(at: number): number {
     .prepare("INSERT INTO demo_runs (at, status, steps_json) VALUES (?, 'running', '[]')")
     .run(at);
   return Number(result.lastInsertRowid);
+}
+
+export function claimDemoRun(params: {
+  nowSec: number;
+  ip: string;
+  cooldownMs: number;
+  dailyRuns: number;
+  ipDailyRuns: number;
+}): DemoClaimResult {
+  const db = getDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const staleBefore = params.nowSec - 180;
+    db.prepare(
+      "UPDATE demo_runs SET status = 'failed', error = COALESCE(error, 'interrupted by server restart') WHERE status = 'running' AND at < ?",
+    ).run(staleBefore);
+    const running = db.prepare("SELECT id FROM demo_runs WHERE status = 'running' LIMIT 1").get();
+    if (running) {
+      db.exec("ROLLBACK");
+      return { ok: false, reason: "busy" };
+    }
+    const lastGlobalRaw = getKv("last_demo_run_at");
+    const lastGlobalRow = db.prepare("SELECT MAX(at) AS at FROM demo_runs").get() as
+      | { at: number | null }
+      | undefined;
+    const lastGlobal = lastGlobalRaw ? Number(lastGlobalRaw) : (lastGlobalRow?.at ?? null);
+    if (lastGlobal !== null && Number.isFinite(lastGlobal)) {
+      const elapsedMs = (params.nowSec - lastGlobal) * 1000;
+      if (elapsedMs < params.cooldownMs) {
+        db.exec("ROLLBACK");
+        return {
+          ok: false,
+          reason: "cooldown",
+          retryAfterS: Math.max(1, Math.ceil((params.cooldownMs - elapsedMs) / 1000)),
+        };
+      }
+    }
+    const lastIpRow = db
+      .prepare("SELECT MAX(at) AS at FROM demo_ip_runs WHERE ip = ?")
+      .get(params.ip) as { at: number | null } | undefined;
+    const lastIp = lastIpRow?.at ?? null;
+    if (lastIp !== null && Number.isFinite(lastIp)) {
+      const elapsedMs = (params.nowSec - lastIp) * 1000;
+      if (elapsedMs < params.cooldownMs) {
+        db.exec("ROLLBACK");
+        return {
+          ok: false,
+          reason: "ip_cooldown",
+          retryAfterS: Math.max(1, Math.ceil((params.cooldownMs - elapsedMs) / 1000)),
+        };
+      }
+    }
+    const dayStart = Math.floor(params.nowSec / 86_400) * 86_400;
+    const globalCount = db
+      .prepare("SELECT COUNT(*) AS count FROM demo_runs WHERE at >= ?")
+      .get(dayStart) as { count: number } | undefined;
+    if (Number(globalCount?.count ?? 0) >= params.dailyRuns) {
+      db.exec("ROLLBACK");
+      return { ok: false, reason: "daily_limit" };
+    }
+    const ipCount = db
+      .prepare("SELECT COUNT(*) AS count FROM demo_ip_runs WHERE ip = ? AND at >= ?")
+      .get(params.ip, dayStart) as { count: number } | undefined;
+    if (Number(ipCount?.count ?? 0) >= params.ipDailyRuns) {
+      db.exec("ROLLBACK");
+      return { ok: false, reason: "ip_daily_limit", dailyLimit: params.ipDailyRuns };
+    }
+    const result = db
+      .prepare("INSERT INTO demo_runs (at, status, steps_json) VALUES (?, 'running', '[]')")
+      .run(params.nowSec);
+    const runId = Number(result.lastInsertRowid);
+    db.prepare("INSERT INTO demo_ip_runs (ip, at) VALUES (?, ?)").run(params.ip, params.nowSec);
+    db.prepare(
+      "INSERT INTO kv (key, value) VALUES ('last_demo_run_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).run(String(params.nowSec));
+    db.exec("COMMIT");
+    return { ok: true, runId };
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // Ignore rollback failure.
+    }
+    throw error;
+  }
 }
 
 export function updateDemoRun(
@@ -286,19 +447,33 @@ export function countDemoRunsSince(sinceUnix: number): number {
   return row ? Number(row.count) : 0;
 }
 
-export function markStaleDemoRunsFailed(activeRunId: number | null): void {
+export function countDemoIpRunsSince(ip: string, sinceUnix: number): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) AS count FROM demo_ip_runs WHERE ip = ? AND at >= ?")
+    .get(ip, sinceUnix) as { count: number } | undefined;
+  return row ? Number(row.count) : 0;
+}
+
+export function lastDemoIpRunAt(ip: string): number | null {
+  const row = getDb()
+    .prepare("SELECT MAX(at) AS at FROM demo_ip_runs WHERE ip = ?")
+    .get(ip) as { at: number | null } | undefined;
+  return row?.at ?? null;
+}
+
+export function markStaleDemoRunsFailed(staleBeforeSec: number): void {
   getDb()
     .prepare(
-      "UPDATE demo_runs SET status = 'failed', error = COALESCE(error, 'interrupted by server restart') WHERE status = 'running' AND id != ?",
+      "UPDATE demo_runs SET status = 'failed', error = COALESCE(error, 'interrupted by server restart') WHERE status = 'running' AND at < ?",
     )
-    .run(activeRunId ?? -1);
+    .run(staleBeforeSec);
 }
 
 export function checkDbWritable(): { ok: boolean; error?: string } {
   try {
     getDb().prepare("SELECT 1").get();
     return { ok: true };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "database error" };
+  } catch {
+    return { ok: false, error: "database unavailable" };
   }
 }

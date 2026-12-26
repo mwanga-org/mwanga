@@ -290,13 +290,18 @@ async function main(): Promise<void> {
     if (rowsFound.length === 0) {
       throw new Error("no device row; run npm run seed");
     }
-    const valid = rowsFound.some((row) => /^[0-9a-fA-F]{32}$/.test(row.device_key_hex));
+    const valid = rowsFound.some(
+      (row) =>
+        /^[0-9a-fA-F]{32}$/.test(row.device_key_hex) ||
+        /^enc:v1:[0-9a-f]+:[0-9a-f]+:[0-9a-f]+$/.test(row.device_key_hex),
+    );
     if (!valid) {
-      throw new Error(`${rowsFound.length} device row(s), but no valid 32-hex key; run npm run seed`);
+      throw new Error(`${rowsFound.length} device row(s), but no valid device key; run npm run seed`);
     }
+    const encrypted = rowsFound.some((row) => row.device_key_hex.startsWith("enc:v1:"));
     return {
       status: "PASS",
-      detail: `${rowsFound.length} device row(s); device key present (not shown)`,
+      detail: `${rowsFound.length} device row(s); device key present (not shown; encrypted at rest: ${encrypted ? "yes" : "legacy/plain"})`,
     };
   });
 
