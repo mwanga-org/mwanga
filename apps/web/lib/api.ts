@@ -240,7 +240,44 @@ export async function requestJson<T>(url: string, init?: RequestInit): Promise<T
   return data as T;
 }
 
+type PreloadedEntry = { data: unknown; at: number };
+
+const PRELOAD_TTL_MS = 15_000;
+const preloaded = new Map<string, PreloadedEntry>();
+
+export function peekPreloadedJson<T>(url: string): T | null {
+  const entry = preloaded.get(url);
+  if (!entry) return null;
+  if (Date.now() - entry.at > PRELOAD_TTL_MS) {
+    preloaded.delete(url);
+    return null;
+  }
+  return entry.data as T;
+}
+
+function takePreloadedJson<T>(url: string): T | null {
+  const data = peekPreloadedJson<T>(url);
+  preloaded.delete(url);
+  return data;
+}
+
+export async function preloadJson(url: string): Promise<void> {
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      headers: { accept: "application/json" },
+    });
+    if (!response.ok) return;
+    const data: unknown = await response.json();
+    preloaded.set(url, { data, at: Date.now() });
+  } catch {
+    // The page loads its own data if this early request fails.
+  }
+}
+
 export function getJson<T>(url: string): Promise<T> {
+  const cached = takePreloadedJson<T>(url);
+  if (cached !== null) return Promise.resolve(cached);
   return requestJson<T>(url, { method: "GET" });
 }
 

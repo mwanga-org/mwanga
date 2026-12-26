@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { SimulatorStateDto } from "@/lib/api";
-import { describeError, getJson, postJson } from "@/lib/api";
+import { describeError, getJson, peekPreloadedJson, postJson } from "@/lib/api";
 import { tokenTypeLabel } from "@/lib/format";
+import { SimulatorSkeleton } from "./Skeletons";
 
 const KEYPAD_ROWS = [
   ["1", "2", "3"],
@@ -14,8 +15,12 @@ const KEYPAD_ROWS = [
 ] as const;
 
 export function SimulatorPanel({ leaseId }: { leaseId: number }) {
-  const [data, setData] = useState<SimulatorStateDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<SimulatorStateDto | null>(() =>
+    peekPreloadedJson<SimulatorStateDto>(`/api/leases/${leaseId}/sim`),
+  );
+  const [loading, setLoading] = useState(
+    () => peekPreloadedJson<SimulatorStateDto>(`/api/leases/${leaseId}/sim`) === null,
+  );
   const [loadError, setLoadError] = useState("");
   const [token, setToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -68,7 +73,7 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
   }
 
   if (loading) {
-    return <div className="panel empty">Rebuilding the simulated device…</div>;
+    return <SimulatorSkeleton />;
   }
 
   if (loadError || !data) {

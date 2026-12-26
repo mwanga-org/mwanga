@@ -4,17 +4,22 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { createLeaseClient } from "@mwanga/sdk/contracts";
 import type { IssueResponseDto, LeaseDetailDto } from "@/lib/api";
-import { contractErrorCopy, describeError, getJson, postJson } from "@/lib/api";
+import { contractErrorCopy, describeError, getJson, peekPreloadedJson, postJson } from "@/lib/api";
 import { stellarExpertTx, statusLabel } from "@/lib/format";
 import { ConnectWallet } from "./ConnectWallet";
 import { LeaseSummary } from "./LeaseSummary";
 import { PayButtons } from "./PayButtons";
+import { PaySkeleton } from "./Skeletons";
 import { TokenCard, type TokenCardData } from "./TokenCard";
 import { signWithWallet, submitSignedXdr } from "@/lib/wallet";
 
 export function PayClient({ leaseId }: { leaseId: number }) {
-  const [detail, setDetail] = useState<LeaseDetailDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<LeaseDetailDto | null>(() =>
+    peekPreloadedJson<LeaseDetailDto>(`/api/leases/${leaseId}`),
+  );
+  const [loading, setLoading] = useState(
+    () => peekPreloadedJson<LeaseDetailDto>(`/api/leases/${leaseId}`) === null,
+  );
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
@@ -192,7 +197,7 @@ export function PayClient({ leaseId }: { leaseId: number }) {
   }
 
   if (loading) {
-    return <div className="panel empty">Reading lease #{leaseId} from testnet…</div>;
+    return <PaySkeleton />;
   }
 
   if (loadError || !detail) {
