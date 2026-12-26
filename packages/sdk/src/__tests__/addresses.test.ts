@@ -11,7 +11,7 @@ describe("deployment addresses", () => {
     expect(getDeployment()).toEqual(deployment);
     expect(deployment.network).toBe("testnet");
     expect(deployment.contract).toBe(
-      "CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK",
+      "CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B",
     );
     expect(deployment.owner).toBe(raw.owner);
     expect(deployment.operator).toBe(raw.operator);
@@ -26,7 +26,7 @@ describe("deployment addresses", () => {
       totalDays: 14,
       startCount: 0,
     });
-    expect(deployment.deployedAtLedger).toBe(6392266);
+    expect(deployment.deployedAtLedger).toBe(6456473);
   });
 
   it("rejects a malformed deployment", () => {
