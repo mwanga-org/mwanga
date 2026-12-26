@@ -51,7 +51,7 @@ describe.skipIf(!live)("live mwanga-lease deployment (Step 2 evidence)", () => {
         id: 1,
         operator: deployment.operator,
         customer: deployment.demoCustomer,
-        deviceHash: "4ce23a057b55fb2cec063c3c676e4d126ee8b8c0196d6e36855c7290b0f81f62",
+        deviceHash: "cfe4159c04e80f50cd7cfed8fae179976c4d3677ebfa44202cb6da0b85f24997",
         pricePerDay7: 5_000_000n,
         totalDays: 14,
         paidDays: 14,
@@ -60,25 +60,25 @@ describe.skipIf(!live)("live mwanga-lease deployment (Step 2 evidence)", () => {
         lastTokenCount: 5,
         tokenSeq: 3,
         status: "owned",
-        createdAt: 1_797_985_377,
+        createdAt: 1_798_306_095,
       });
       expect(evidence).toContain(lease.deviceHash);
 
       const tokens = await retry(() => client.listTokens(1));
       expect(tokens.map(({ kind, value, count, token }) => ({ kind, value, count, token }))).toEqual([
-        { kind: "days", value: 7, count: 2, token: "261836890" },
-        { kind: "days", value: 7, count: 4, token: "944564890" },
-        { kind: "ownership", value: 998, count: 5, token: "524430881" },
+        { kind: "days", value: 7, count: 2, token: "291592805" },
+        { kind: "days", value: 7, count: 4, token: "914790805" },
+        { kind: "ownership", value: 998, count: 5, token: "662812796" },
       ]);
       for (const row of tokens) {
         expect(evidence).toContain(row.token);
       }
       for (const hash of [
-        "d17961b2a86ec45f2fb2df1e079ae65afb29218d757b510942cd2f035b4a0862",
-        "d8b8b24e30b377201debb46b3ff774052ee9ae13f6b1c23189839fe238074e3e",
-        "5bc68de8a3a90ca9576bc56774123e29d23eead5ffcf7a880fd646342ee49add",
-        "698774f26225e6916924e6f2b02b1cec4b4b45625cebbb5abe01b0642b254ed4",
-        "364b241029d6bc4802bf4c7a6d40e112c354610db081dbedbf55e2aa785b5ac0",
+        "e1fcfae62b72afcc675de1f97b56ae6e028ccde8f771350dc82ac747e9be6f73",
+        "03abec64fa2d7b6f0567c878b9e9ef5ffe2e4acd84a1d35d4bd0ddbd422b1c0f",
+        "32886c3a3a29508dabc45a6040a341c5f30776f80d22ef2648549b2da8411154",
+        "7260b7cf2136d7a00475021635085f7a8ef1dc3cea46738add5e45a774204918",
+        "301926150f4496e7df972b26dfe34ce682312393588b52c5f3ffa7dcace41137",
       ]) {
         expect(evidence).toContain(hash);
       }
@@ -90,7 +90,7 @@ describe.skipIf(!live)("live mwanga-lease deployment (Step 2 evidence)", () => {
         kind: "days",
         value: 7,
         count: 2,
-        token: "261836890",
+        token: "291592805",
       });
       expect(await retry(() => client.listOperatorLeases(deployment.operator))).toContain(1);
       expect(await retry(() => client.listCustomerLeases(deployment.demoCustomer))).toContain(1);

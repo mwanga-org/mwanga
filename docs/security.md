@@ -2,7 +2,7 @@
 
 **Status:** MVP on Stellar testnet only. Not audited, not mainnet-ready and not a production security claim.
 
-- Contract: `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` (`contracts/lease`).
+- Contract: `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` (`contracts/lease`).
 - Asset: Stellar testnet USDC, SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`, 7 decimals.
 - Trust model source: `ARCHITECTURE.md` §9.
 - Evidence and transaction hashes: `docs/evidence.md`.
@@ -64,7 +64,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - `/api/demo/state` returns a minimal health view (no balances, addresses, secret flags or raw error text). `/api/health` returns HTTP 503 when `ok` is false.
 - Request bodies are limited to 8 KB. Responses set `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`.
 - `npm run backup` writes an encrypted SQLite snapshot; restore checks SQLite integrity and required tables first.
-- `deployments/testnet.json` records only public network data: contract id, owner, operator, demo customer, asset and demo terms.
+- `deployments/testnet.json` records only public network data: contract id, owner, operator, demo customer, asset and demo terms. When the contract id changes, app startup clears old lease, device, demo run and lease lock rows and stores the new contract id; this applies to testnet data only.
 - The hosted demo uses two server-side testnet keys and persistent SQLite on a mounted disk. Never run hosted SQLite on a serverless or ephemeral filesystem.
 - CI (`.github/workflows/ci.yml`) runs with no repository secrets.
 
@@ -75,7 +75,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - **Token self-test:** `npm run doctor` generates a throwaway key and checks that the days token is accepted and the 998 token disables PAYGo.
 - **Simulator:** uses the official OpenPAYGO `Meter`; replay returns `old token` with `value = -2`; accepted history excludes used and invalid tokens.
 - **Wallet pay path:** browser wallet-signed `pay` on `/pay/[leaseId]` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease `#11`). A browser extension wallet such as Freighter was not tested.
-- **Hosted smoke test:** a clean incognito browser session loaded the hosted app on 2026-12-24 with no wallet, ran `/demo` Run #2 (lease `#19`, six testnet transactions, three tokens), checked the simulator replay rejection on `/simulator/19`, checked `/pay/19` in read-only mode and `/operator`, with no browser console errors. See `docs/evidence.md`.
+- **Hosted smoke test:** a browser session with no wallet loaded the hosted app on 2026-12-26 against the redeployed contract, ran `/demo` Run #5 (lease `#6`, 29.0 s, six testnet transactions, three tokens), checked the simulator card showed PAYGo disabled and saw no browser console errors. The earlier `/demo` Run #2 (lease `#19`) and `/simulator/19` replay checks were on the previous contract instance and remain in `docs/evidence.md`.
 - **Hosted rate-limit paths:** `busy` (409), `cooldown` (429 with `Retry-After`), `daily_limit` (429) and `low_funds` (503) were tested on a local production server; see `docs/evidence.md` and `docs/spikes.md`.
 - **Health:** `npm run doctor` passes locally (10 checks) and with `--remote` against the hosted URL (11 checks).
 
@@ -86,7 +86,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - No real hardware. The device is a server-side simulator that runs the official OpenPAYGO decoder. No firmware, keypad, BLE, GSM or WiFi device was tested.
 - Device keys are test keys encrypted at rest in SQLite with a key derived from the server environment. A live service would need a KMS/HSM, per-operator key isolation, key rotation and operational controls.
 - The contract owner is fixed at deploy; there is no `transfer_owner` function. To change the owner, deploy a new contract instance.
-- The testnet contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` was deployed before the index cap and view TTL extensions. Those source changes need a redeploy to take effect on testnet.
+- The current testnet contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` was redeployed on 2026-12-26 with the index cap (100 entries) and view TTL extensions. The previous contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` is historical. A source change needs a new deploy and fresh evidence to take effect on testnet.
 - Backups are scripted (`npm run backup`) but no scheduler runs on the host. Run it manually or from a host timer.
 - The contract does not verify token digits. The operator is trusted to generate valid tokens and deliver them after payment.
 - No payment watcher. Payments outside the pay page need manual operator token issuance.
