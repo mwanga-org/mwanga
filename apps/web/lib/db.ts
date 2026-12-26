@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { getDeployment } from "@mwanga/sdk";
 import {
   canEncryptDeviceKeys,
   decryptDeviceKey,
@@ -101,6 +102,31 @@ CREATE TABLE IF NOT EXISTS kv (
 
 let database: DatabaseSync | null = null;
 
+function ensureContractData(db: DatabaseSync): void {
+  const contractId = getDeployment().contract;
+  const stored = db.prepare("SELECT value FROM kv WHERE key = 'contract_id'").get() as
+    | { value?: string }
+    | undefined;
+  if (stored?.value === contractId) return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(
+      "DELETE FROM devices; DELETE FROM leases; DELETE FROM demo_runs; DELETE FROM lease_locks; DELETE FROM kv WHERE key = 'demo_lease_id';",
+    );
+    db.prepare(
+      "INSERT INTO kv (key, value) VALUES ('contract_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).run(contractId);
+    db.exec("COMMIT");
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      // Ignore rollback failure.
+    }
+    throw error;
+  }
+}
+
 export function getDb(): DatabaseSync {
   if (database) return database;
   const env = getEnv();
@@ -113,6 +139,7 @@ export function getDb(): DatabaseSync {
   db.prepare(
     "INSERT INTO kv (key, value) VALUES ('schema_version', '1') ON CONFLICT(key) DO NOTHING",
   ).run();
+  ensureContractData(db);
   database = db;
   return db;
 }
