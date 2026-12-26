@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { DemoStateDto, DemoStepDto } from "@/lib/api";
-import { describeError, getJson, postJson } from "@/lib/api";
+import type { DemoRunDto, DemoStateDto, DemoStepDto } from "@/lib/api";
+import { describeError, getJson, peekPreloadedJson, postJson } from "@/lib/api";
 import {
   formatClock,
   formatStepDuration,
@@ -11,6 +11,7 @@ import {
   stellarExpertTx,
 } from "@/lib/format";
 import { HealthCards } from "./HealthCards";
+import { DemoSkeleton } from "./Skeletons";
 
 const STEP_DEFS: Array<{ key: string; label: string }> = [
   { key: "create_lease", label: "Create 14-day lease" },
@@ -53,14 +54,227 @@ function runTone(status: "running" | "ok" | "failed"): string {
   return "status-owned";
 }
 
+function tokenKind(value: number): string {
+  return value === 998 ? "Ownership · disables PAYGo" : `Days · ${value} days`;
+}
+
+function DemoIntro({
+  assetLabel,
+  dailyLimit,
+  cooldownSeconds,
+}: {
+  assetLabel: string;
+  dailyLimit: number;
+  cooldownSeconds: number;
+}) {
+  return (
+    <section className="panel demo-intro">
+      <h2>See the whole lease in about 30 seconds.</h2>
+      <p className="demo-intro-lead">
+        Click <strong>Run full demo</strong>. Mwanga creates a fresh 14-day lease on Stellar
+        testnet and walks through all three parts:
+      </p>
+      <ol className="demo-phases">
+        <li>
+          <span className="demo-phase-num">1</span>
+          <div>
+            <h3>Pay</h3>
+            <p>
+              The customer pays 7 days, then 7 more days. Testnet USDC moves straight from the
+              customer to the operator.
+            </p>
+          </div>
+        </li>
+        <li>
+          <span className="demo-phase-num">2</span>
+          <div>
+            <h3>Issue</h3>
+            <p>
+              The operator server turns paid credit into three 9-digit OpenPAYGO tokens and
+              records each one on-chain.
+            </p>
+          </div>
+        </li>
+        <li>
+          <span className="demo-phase-num">3</span>
+          <div>
+            <h3>Unlock</h3>
+            <p>
+              The official OpenPAYGO decoder enters each token. The 998 token turns PAYGo off
+              for good.
+            </p>
+          </div>
+        </li>
+      </ol>
+      <p className="demo-intro-note">
+        The nine steps below light up as the run moves. One run spends 7.00 {assetLabel}, with a{" "}
+        {cooldownSeconds} s cooldown and {dailyLimit} runs a day.
+      </p>
+    </section>
+  );
+}
+
+function RunSummary({
+  run,
+  assetLabel,
+  elapsedSeconds,
+}: {
+  run: DemoRunDto;
+  assetLabel: string;
+  elapsedSeconds: number;
+}) {
+  const total = STEP_DEFS.length;
+  const done = run.steps.filter((step) => step.status === "ok").length;
+  const running = run.steps.find((step) => step.status === "running");
+  const failed = run.steps.find((step) => step.status === "failed");
+  const tokens = run.steps.filter((step) => step.token && step.key.startsWith("issue_"));
+  const txCount = run.steps.filter((step) => step.txHash).length;
+
+  if (run.status === "running") {
+    const activeIndex = Math.min(done + (running ? 1 : 0), total);
+    const percent = Math.max(5, Math.round(((done + (running ? 0.4 : 0)) / total) * 100));
+    return (
+      <section className="panel run-hero is-running" aria-live="polite">
+        <div className="run-hero-top">
+          <span className="run-pulse" aria-hidden="true" />
+          <div className="run-hero-text">
+            <p className="run-eyebrow">Demo run #{run.id} in progress</p>
+            <h2 className="run-title">{running?.label ?? "Starting the run…"}</h2>
+            {running && stepDetail(running) ? (
+              <p className="run-sub">{stepDetail(running)}</p>
+            ) : null}
+          </div>
+          <div className="run-clock" aria-hidden="true">
+            <span className="run-clock-label">Step</span>
+            <span className="run-clock-value">
+              {activeIndex}
+              <span>/{total}</span>
+            </span>
+          </div>
+        </div>
+        <div
+          className="run-progress"
+          role="progressbar"
+          aria-label="Demo run progress"
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-valuenow={done}
+          aria-valuetext={`${done} of ${total} steps complete`}
+        >
+          <div className="run-progress-bar" style={{ width: `${percent}%` }} />
+        </div>
+        <div className="run-hero-foot">
+          <span>
+            {done} of {total} steps done
+          </span>
+          <span className="run-elapsed mono">{elapsedSeconds}s elapsed · about 30 s in total</span>
+        </div>
+        <p className="run-hint">
+          Stay on this page. It updates by itself after each step. Next it pays, issues tokens
+          and enters them in the simulated device.
+        </p>
+      </section>
+    );
+  }
+
+  if (run.status === "ok") {
+    return (
+      <section className="panel run-hero is-done" aria-live="polite">
+        <div className="run-hero-top">
+          <span className="run-done-mark" aria-hidden="true">
+            ✦
+          </span>
+          <div className="run-hero-text">
+            <p className="run-eyebrow run-eyebrow-ok">
+              Run #{run.id} complete · {run.durationMs !== null ? (run.durationMs / 1000).toFixed(1) : "~30"} s
+            </p>
+            <h2 className="run-title">
+              {run.leaseId ? `Lease #${run.leaseId} is paid in full and owned.` : "The lease is paid in full and owned."}
+            </h2>
+            <p className="run-sub">
+              The 998 ownership token is in the simulator. PAYGo is off for good, so the device
+              stays on without more payments.
+            </p>
+          </div>
+        </div>
+
+        <div className="run-stats">
+          <div>
+            <strong>7.00</strong>
+            <span>{assetLabel} paid</span>
+          </div>
+          <div>
+            <strong>{txCount}</strong>
+            <span>testnet transactions</span>
+          </div>
+          <div>
+            <strong>{tokens.length}</strong>
+            <span>OpenPAYGO tokens</span>
+          </div>
+          <div>
+            <strong>14</strong>
+            <span>days paid</span>
+          </div>
+        </div>
+
+        {tokens.length > 0 ? (
+          <div className="run-tokens">
+            {tokens.map((step) => (
+              <div className="run-token" key={step.key}>
+                <span className="run-token-kind">
+                  {tokenKind(step.value ?? 0)} · count {step.count}
+                </span>
+                <span className="mono run-token-digits">{step.token}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="run-actions">
+          {run.leaseId ? (
+            <Link className="btn btn-primary" href={`/pay/${run.leaseId}`}>
+              Open lease page
+            </Link>
+          ) : null}
+          {run.leaseId ? (
+            <Link className="btn btn-secondary" href={`/simulator/${run.leaseId}`}>
+              Open device simulator
+            </Link>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel run-hero is-failed" aria-live="polite">
+      <p className="run-eyebrow">Run #{run.id} failed</p>
+      <h2 className="run-title">The demo stopped at one step.</h2>
+      <p className="run-sub">
+        {run.error ?? failed?.error ?? "Open the step list below to see what happened."}
+      </p>
+      <p className="run-hint">
+        No funds are lost. The testnet state stays as it is. Run the demo again when the cooldown
+        ends.
+      </p>
+    </section>
+  );
+}
+
 export function DemoPipeline() {
-  const [state, setState] = useState<DemoStateDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<DemoStateDto | null>(() =>
+    peekPreloadedJson<DemoStateDto>("/api/demo/state"),
+  );
+  const [loading, setLoading] = useState(() => !peekPreloadedJson<DemoStateDto>("/api/demo/state"));
   const [loadError, setLoadError] = useState("");
   const [startError, setStartError] = useState("");
   const [starting, setStarting] = useState(false);
   const [fetchedAt, setFetchedAt] = useState(0);
   const [clock, setClock] = useState(() => Date.now());
+  const [seenRun, setSeenRun] = useState<{ id: number; at: number } | null>(null);
+  const seenRunRef = useRef(seenRun);
+
+  seenRunRef.current = seenRun;
 
   const refresh = useCallback(async () => {
     try {
@@ -83,7 +297,7 @@ export function DemoPipeline() {
     if (!state?.active) return;
     const timer = setInterval(() => {
       void refresh();
-    }, 1500);
+    }, 1200);
     return () => clearInterval(timer);
   }, [state?.active, refresh]);
 
@@ -91,6 +305,18 @@ export function DemoPipeline() {
     const timer = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const run = state?.run ?? null;
+
+  useEffect(() => {
+    if (run?.status !== "running") return;
+    const current = seenRunRef.current;
+    if (!current || current.id !== run.id) {
+      const next = { id: run.id, at: Date.now() };
+      seenRunRef.current = next;
+      setSeenRun(next);
+    }
+  }, [run?.id, run?.status]);
 
   async function handleRun() {
     setStarting(true);
@@ -110,7 +336,6 @@ export function DemoPipeline() {
     return Math.max(0, Math.ceil((fetchedAt + state.cooldownRemainingMs - clock) / 1000));
   }, [state, fetchedAt, clock]);
 
-  const run = state?.run ?? null;
   const stepMap = useMemo(() => {
     const map = new Map<string, DemoStepDto>();
     for (const step of run?.steps ?? []) map.set(step.key, step);
@@ -138,6 +363,16 @@ export function DemoPipeline() {
     (state?.dailyRemaining ?? 0) <= 0 ||
     Boolean(state?.health.lowFunds);
 
+  const elapsedSeconds =
+    run?.status === "running" && seenRun && seenRun.id === run.id
+      ? Math.max(0, Math.floor((clock - seenRun.at) / 1000))
+      : 0;
+  const assetLabel = state?.health.asset.label ?? "testnet USDC";
+
+  if (loading && !state && !loadError) {
+    return <DemoSkeleton />;
+  }
+
   return (
     <div className="stack-lg">
       <div className="page-head">
@@ -155,6 +390,9 @@ export function DemoPipeline() {
             onClick={() => void handleRun()}
             disabled={runDisabled}
           >
+            {starting || state?.active ? (
+              <span className="btn-spinner" aria-hidden="true" />
+            ) : null}
             {starting ? "Starting…" : state?.active ? "Demo running…" : "Run full demo"}
           </button>
           <div className="muted small">
@@ -176,93 +414,108 @@ export function DemoPipeline() {
       ) : null}
 
       <div className="demo-layout">
-        <section className="panel">
-          <div className="panel-head">
-            <h2 className="panel-title">{run ? `Run #${run.id}` : "Pipeline"}</h2>
-            {run ? (
-              <span className={`status ${runTone(run.status)}`}>
-                {run.status === "ok" ? "Complete" : run.status === "failed" ? "Failed" : "Running"}
-              </span>
-            ) : null}
-          </div>
-
+        <div className="stack">
           {run ? (
-            <div className="run-meta">
-              <span>{formatUtcTime(run.at)}</span>
-              {run.leaseId ? (
-                <>
-                  <Link className="link" href={`/pay/${run.leaseId}`}>
-                    Pay page for lease #{run.leaseId}
-                  </Link>
-                  <Link className="link" href={`/simulator/${run.leaseId}`}>
-                    Simulator
-                  </Link>
-                </>
-              ) : null}
-              {run.durationMs !== null ? <span>{(run.durationMs / 1000).toFixed(1)} s</span> : null}
+            <RunSummary run={run} assetLabel={assetLabel} elapsedSeconds={elapsedSeconds} />
+          ) : state ? (
+            <DemoIntro
+              assetLabel={assetLabel}
+              dailyLimit={state.dailyLimit}
+              cooldownSeconds={Math.round(state.cooldownMs / 1000)}
+            />
+          ) : null}
+
+          <section className="panel">
+            <div className="panel-head">
+              <h2 className="panel-title">{run ? `Run #${run.id} · step by step` : "The nine steps"}</h2>
+              {run ? (
+                <span className={`status ${runTone(run.status)}`}>
+                  {run.status === "ok" ? "Complete" : run.status === "failed" ? "Failed" : "Running"}
+                </span>
+              ) : (
+                <span className="muted small">Pending</span>
+              )}
             </div>
-          ) : (
-            <p className="muted small">
-              No run yet. Click <strong>Run full demo</strong> to create a fresh testnet lease and
-              device.
-            </p>
-          )}
 
-          {run?.error ? <div className="banner banner-error">{run.error}</div> : null}
+            {run ? (
+              <div className="run-meta">
+                <span>{formatUtcTime(run.at)}</span>
+                {run.leaseId ? (
+                  <>
+                    <Link className="link" href={`/pay/${run.leaseId}`}>
+                      Pay page for lease #{run.leaseId}
+                    </Link>
+                    <Link className="link" href={`/simulator/${run.leaseId}`}>
+                      Simulator
+                    </Link>
+                  </>
+                ) : null}
+                {run.durationMs !== null ? <span>{(run.durationMs / 1000).toFixed(1)} s</span> : null}
+              </div>
+            ) : (
+              <p className="muted small">
+                Each step turns green as it finishes. Tokens appear as soon as they are issued.
+              </p>
+            )}
 
-          <ol className="pipeline">
-            {STEP_DEFS.map((definition, index) => {
-              const step = stepMap.get(definition.key);
-              const status = step?.status ?? "pending";
-              const detailText = step ? stepDetail(step) : "";
-              return (
-                <li key={definition.key} className={`pipeline-step step-${status}`}>
-                  <div className="step-index">{index + 1}</div>
-                  <div className="step-dot" aria-hidden="true">
-                    {statusIcon(status)}
-                  </div>
-                  <div className="step-body">
-                    <div className="step-top">
-                      <span className="step-label">{step?.label ?? definition.label}</span>
-                      {step?.finishedAt ? (
-                        <span className="muted small">
-                          {formatClock(step.startedAt ?? step.finishedAt)},{" "}
-                          {formatStepDuration(step.startedAt, step.finishedAt)}
-                        </span>
-                      ) : status === "running" ? (
-                        <span className="muted small">
-                          started {formatClock(step?.startedAt ?? Date.now())}
-                        </span>
-                      ) : (
-                        <span className="muted small">pending</span>
-                      )}
+            {run?.error ? <div className="banner banner-error">{run.error}</div> : null}
+
+            <ol className="pipeline">
+              {STEP_DEFS.map((definition, index) => {
+                const step = stepMap.get(definition.key);
+                const status = step?.status ?? "pending";
+                const detailText = step ? stepDetail(step) : "";
+                return (
+                  <li key={definition.key} className={`pipeline-step step-${status}`}>
+                    <div className="step-index">{index + 1}</div>
+                    <div className="step-dot" aria-hidden="true">
+                      {statusIcon(status)}
                     </div>
-                    <div className="step-meta">
-                      {detailText ? <span>{detailText}</span> : null}
-                      {step?.token ? <span className="mono step-token">{step.token}</span> : null}
-                      {step?.txHash ? (
-                        <a
-                          className="link small mono"
-                          href={stellarExpertTx(step.txHash)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          tx {step.txHash.slice(0, 10)}… ↗
-                        </a>
-                      ) : null}
+                    <div className="step-body">
+                      <div className="step-top">
+                        <span className="step-label">{step?.label ?? definition.label}</span>
+                        {step?.finishedAt ? (
+                          <span className="muted small">
+                            {formatClock(step.startedAt ?? step.finishedAt)},{" "}
+                            {formatStepDuration(step.startedAt, step.finishedAt)}
+                          </span>
+                        ) : status === "running" ? (
+                          <span className="muted small">
+                            started {formatClock(step?.startedAt ?? Date.now())}
+                          </span>
+                        ) : (
+                          <span className="muted small">pending</span>
+                        )}
+                      </div>
+                      <div className="step-meta">
+                        {detailText ? <span>{detailText}</span> : null}
+                        {step?.token ? <span className="mono step-token">{step.token}</span> : null}
+                        {step?.txHash ? (
+                          <a
+                            className="link small mono"
+                            href={stellarExpertTx(step.txHash)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            tx {step.txHash.slice(0, 10)}… ↗
+                          </a>
+                        ) : null}
+                      </div>
+                      {step?.error ? <div className="step-error">{step.error}</div> : null}
                     </div>
-                    {step?.error ? <div className="step-error">{step.error}</div> : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </div>
 
         <aside className="stack">
           <section className="panel">
             <div className="panel-head">
-              <h2 className="panel-title">Live device</h2>
+              <h2 className="panel-title">
+                Live device {state?.active ? <span className="live-flag"><i aria-hidden="true" /> live</span> : null}
+              </h2>
               {run?.leaseId ? (
                 <Link className="link small" href={`/simulator/${run.leaseId}`}>
                   Open simulator
