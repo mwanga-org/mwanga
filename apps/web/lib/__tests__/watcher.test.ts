@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   listLeaseRows: vi.fn(),
   getDeviceByLeaseId: vi.fn(),
   setKvValue: vi.fn(),
-  getKvValue: vi.fn(() => null),
+  getKvValue: vi.fn((): string | null => null),
   readLeaseWithRetry: vi.fn(),
   issueLeaseToken: vi.fn(),
   createLeaseClient: vi.fn(() => ({})),
