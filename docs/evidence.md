@@ -1614,3 +1614,28 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
   - issue ownership token (998): https://stellar.expert/explorer/testnet/tx/621f17467ec19ce4a3a0990f21a2731c9c61b0e556fdce602bccc77e419744c1
 - Top-up after the run: `npm run fund` tx `4e3b252c9b81e55e553bd01fee3c8594cd9cb60a7878c7bf6c59e8053f3be6ab` restored demo customer `43.00 → 50.00` USDC and operator `7.00 → 0.00` USDC. Hosted health after top-up: `ok: true`, `lowFunds: false`, `canRun: true`, demo customer 50.00 USDC, watcher `checked: 12`, `maxLeaseId: 18`, `errors: 0`.
 - Limits: simulator device only; no real hardware was tested; testnet only; testnet USDC has no value.
+
+
+## 2026-12-27 17:18:53 UTC — Step 5: doctor health check
+
+- Result: 12 pass, 1 warn, 0 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 50.00 USDC; operator 0.00 USDC
+- Operator XLM: PASS — 9995.6075266 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5402239 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: WARN — stale: last run 2982s ago (> 90s); checked 2; errors 0
+- Device row (seed): PASS — 2 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+- Remote payment watcher: PASS — last run 28s ago; checked 12; max lease id 18; errors 0
+
+## 2026-12-27 17:18 UTC — Deployed watcher health check and verified hosted health
+
+- Commit `e4f80e2` pushed to `main`; Railway deployment `e307b7d6-875a-4c60-9f0a-d468ee727f22` reached `SUCCESS` at `17:18:12 UTC`.
+- Hosted `/status` returned HTTP 200 and showed the Payment watcher panel: `Last run clean`, last run `2026-12-27 17:18:25 UTC`, 12 leases checked, max lease id 18, errors 0, banner `All checks pass.`
+- Hosted `/api/health` returned `ok: true`, `lowFunds: false`, watcher `at` `1798391905` (17:18:25 UTC), `checked: 12`, `maxLeaseId: 18`, `errors: 0`, `lastError: null`; `watcherHealth`: `ok: true`, `state: ok`, `ageSeconds: 17`, `staleAfterSeconds: 90`, `message: null`; `errors: []`.
+- `npm run doctor -- --remote https://mwanga.up.railway.app` exited 0: `12 pass, 1 warn, 0 fail`. Remote `/api/health` passed; remote payment watcher passed (last run 28 s ago; checked 12; max lease id 18; errors 0). The single warn is the local watcher check (no local web process). Testnet only; testnet USDC has no value.
