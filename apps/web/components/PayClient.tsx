@@ -328,6 +328,9 @@ export function PayClient({ leaseId }: { leaseId: number }) {
             <Link className="link" href={`/simulator/${leaseId}`}>
               Device simulator
             </Link>
+            <Link className="link" href={`/customer/${lease.customer}`}>
+              Customer lease view
+            </Link>
             <Link className="link" href="/operator">
               Operator console
             </Link>

@@ -260,9 +260,13 @@ export function OperatorConsole({
                         </div>
                       </td>
                       <td>
-                        <span className="mono" title={item.customer}>
+                        <Link
+                          className="mono link"
+                          href={`/customer/${item.customer}`}
+                          title="Open read-only customer lease view"
+                        >
                           {shortAddress(item.customer, 5)}
-                        </span>
+                        </Link>
                       </td>
                       <td>
                         {item.device ? (
