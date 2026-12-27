@@ -6,6 +6,27 @@ export const dynamic = "force-dynamic";
 
 export default async function StatusPage() {
   const health = toPublicHealth(await getHealthSnapshot({ fresh: true }));
+  const watcherHealth = health.watcherHealth;
+  const watcherTone = watcherHealth.ok
+    ? watcherHealth.state === "ok"
+      ? "status status-active"
+      : "status"
+    : "status status-warn";
+  const watcherLabel = !watcherHealth.ok
+    ? watcherHealth.state === "errors" && health.watcher
+      ? `${health.watcher.errors} error${health.watcher.errors === 1 ? "" : "s"}`
+      : watcherHealth.state === "stale"
+        ? "Stopped updating"
+        : watcherHealth.state === "missing"
+          ? "No runs yet"
+          : "Watcher problem"
+    : watcherHealth.state === "disabled"
+      ? "Watcher off"
+      : watcherHealth.state === "starting"
+        ? "Starting"
+        : "Last run clean";
+  const watcherMessage = watcherHealth.message;
+
   return (
     <div className="stack-lg">
       <div className="page-head">
@@ -20,18 +41,13 @@ export default async function StatusPage() {
       <section className="panel" aria-label="Payment watcher">
         <div className="panel-head">
           <h2 className="panel-title">Payment watcher</h2>
-          {health.watcher ? (
-            <span
-              className={`status ${health.watcher.errors > 0 ? "status-warn" : "status-active"}`}
-            >
-              {health.watcher.errors > 0
-                ? `${health.watcher.errors} error${health.watcher.errors === 1 ? "" : "s"}`
-                : "Last run clean"}
-            </span>
-          ) : (
-            <span className="status">No runs yet</span>
-          )}
+          <span className={watcherTone}>{watcherLabel}</span>
         </div>
+        {watcherMessage && health.errors[0] !== watcherMessage ? (
+          <div className="banner banner-error" role="alert">
+            {watcherMessage}
+          </div>
+        ) : null}
         {health.watcher ? (
           <>
             <dl className="sim-grid">
@@ -57,7 +73,13 @@ export default async function StatusPage() {
             ) : null}
           </>
         ) : (
-          <p className="muted small">The payment watcher has not run yet.</p>
+          <p className="muted small">
+            {watcherHealth.state === "disabled"
+              ? "The payment watcher is off because the operator key is not configured."
+              : watcherHealth.state === "starting"
+                ? "The payment watcher has not run yet."
+                : "The payment watcher has not run."}
+          </p>
         )}
         <p className="muted small">
           The watcher checks leases and issues tokens for paid days. No keys or addresses are
@@ -65,7 +87,9 @@ export default async function StatusPage() {
         </p>
       </section>
       {health.errors.length > 0 ? (
-        <div className="banner banner-error">{health.errors[0]}</div>
+        <div className="banner banner-error" role="alert">
+          {health.errors[0]}
+        </div>
       ) : (
         <div className="banner banner-ok">All checks pass.</div>
       )}

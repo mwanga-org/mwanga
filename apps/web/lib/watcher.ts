@@ -2,12 +2,14 @@ import { getEnv } from "./env";
 import { getDeviceByLeaseId, getKvValue, listLeaseRows, setKvValue } from "./db";
 import { issueLeaseToken, readLeaseWithRetry } from "./operator";
 import { createLeaseClient } from "@mwanga/sdk";
-import type { WatcherLastRunDto } from "./api";
+import type { WatcherHealthDto, WatcherLastRunDto } from "./api";
 
 const DEFAULT_INTERVAL_MS = 30_000;
 const DEFAULT_CONCURRENCY = 4;
 const LAST_RUN_KEY = "watcher_last_run";
 const ERROR_MAX = 160;
+const MIN_STALE_SECONDS = 90;
+const STARTED_AT = Math.floor(Date.now() / 1000);
 
 let started = false;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -20,6 +22,10 @@ function intervalMs(): number {
     if (value >= 5_000 && value <= 600_000) return value;
   }
   return DEFAULT_INTERVAL_MS;
+}
+
+export function watcherStaleAfterSeconds(): number {
+  return Math.max(MIN_STALE_SECONDS, Math.ceil((intervalMs() * 3) / 1000));
 }
 
 function concurrency(): number {
@@ -127,6 +133,70 @@ export function getWatcherLastRun(): WatcherLastRunDto | null {
   } catch {
     return null;
   }
+}
+
+export function evaluateWatcherHealth(
+  lastRun: WatcherLastRunDto | null,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+  options: { startedAt?: number; enabled?: boolean } = {},
+): WatcherHealthDto {
+  const staleAfterSeconds = watcherStaleAfterSeconds();
+  if (options.enabled === false) {
+    return {
+      ok: true,
+      state: "disabled",
+      ageSeconds: lastRun ? Math.max(0, nowSeconds - lastRun.at) : null,
+      staleAfterSeconds,
+      message: null,
+    };
+  }
+  if (!lastRun) {
+    const startedAt = options.startedAt ?? STARTED_AT;
+    if (nowSeconds - startedAt > staleAfterSeconds) {
+      return {
+        ok: false,
+        state: "missing",
+        ageSeconds: null,
+        staleAfterSeconds,
+        message: "payment watcher has not run",
+      };
+    }
+    return {
+      ok: true,
+      state: "starting",
+      ageSeconds: null,
+      staleAfterSeconds,
+      message: null,
+    };
+  }
+  const ageSeconds = Math.max(0, nowSeconds - lastRun.at);
+  if (lastRun.errors > 0) {
+    const count = lastRun.errors === 1 ? "1 error" : `${lastRun.errors} errors`;
+    const suffix = lastRun.lastError ? `: ${lastRun.lastError}` : "";
+    return {
+      ok: false,
+      state: "errors",
+      ageSeconds,
+      staleAfterSeconds,
+      message: `payment watcher had ${count}${suffix}`,
+    };
+  }
+  if (ageSeconds > staleAfterSeconds) {
+    return {
+      ok: false,
+      state: "stale",
+      ageSeconds,
+      staleAfterSeconds,
+      message: `payment watcher stopped updating: last run ${ageSeconds}s ago (> ${staleAfterSeconds}s)`,
+    };
+  }
+  return {
+    ok: true,
+    state: "ok",
+    ageSeconds,
+    staleAfterSeconds,
+    message: null,
+  };
 }
 
 export async function runWatcherTick(): Promise<void> {

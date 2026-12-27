@@ -88,41 +88,54 @@ function watcherStaleAfterSeconds(): number {
 function checkWatcherLedger(
   value: string | null,
   nowSeconds: number,
+  options: { failOnStale?: boolean } = {},
 ): { status: Status; detail: string } {
+  const failOnStale = options.failOnStale === true;
+  const warningOrFail: Status = failOnStale ? "FAIL" : "WARN";
   if (value === null) {
     return {
-      status: "WARN",
-      detail: "missing: no watcher last-run ledger; start the web app and wait for one watcher run",
+      status: warningOrFail,
+      detail: failOnStale
+        ? "missing: no watcher last-run ledger on the host"
+        : "missing: no watcher last-run ledger; start the web app and wait for one watcher run",
     };
   }
   let raw: unknown;
   try {
     raw = JSON.parse(value);
   } catch {
-    return { status: "WARN", detail: "malformed: last-run ledger is not valid JSON" };
+    return { status: warningOrFail, detail: "malformed: last-run ledger is not valid JSON" };
   }
   if (!raw || typeof raw !== "object") {
-    return { status: "WARN", detail: "malformed: last-run ledger is not an object" };
+    return { status: warningOrFail, detail: "malformed: last-run ledger is not an object" };
   }
   const parsed = raw as Record<string, unknown>;
   const at = parsed.at;
   const checked = parsed.checked;
   if (typeof at !== "number" || !Number.isFinite(at) || typeof checked !== "number") {
-    return { status: "WARN", detail: "malformed: last-run ledger lacks at or checked" };
+    return { status: warningOrFail, detail: "malformed: last-run ledger lacks at or checked" };
   }
   const age = Math.max(0, nowSeconds - at);
   const staleAfter = watcherStaleAfterSeconds();
   const errors = typeof parsed.errors === "number" ? parsed.errors : 0;
+  const lastError = typeof parsed.lastError === "string" && parsed.lastError ? parsed.lastError : null;
   const maxLeaseId = typeof parsed.maxLeaseId === "number" ? parsed.maxLeaseId : null;
-  if (age > staleAfter) {
+  const stale = age > staleAfter;
+  if (errors > 0) {
     return {
-      status: "WARN",
-      detail: `stale: last run ${age}s ago (> ${staleAfter}s); checked ${checked}; errors ${errors}`,
+      status: "FAIL",
+      detail: `last run ${age}s ago; checked ${checked}; errors ${errors}${stale ? `; stale (> ${staleAfter}s)` : ""}${lastError ? `; last error: ${lastError}` : ""}`,
+    };
+  }
+  if (stale) {
+    return {
+      status: warningOrFail,
+      detail: `stale: last run ${age}s ago (> ${staleAfter}s); checked ${checked}; errors 0`,
     };
   }
   return {
     status: "PASS",
-    detail: `last run ${age}s ago; checked ${checked}; max lease id ${maxLeaseId ?? "none"}; errors ${errors}`,
+    detail: `last run ${age}s ago; checked ${checked}; max lease id ${maxLeaseId ?? "none"}; errors 0`,
   };
 }
 
@@ -426,15 +439,28 @@ async function main(): Promise<void> {
             : "health request failed",
         );
       }
-      if (!response.ok) throw new Error(`health returned HTTP ${response.status}`);
-      const body = (await response.json()) as {
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+      const body = rawBody as {
         ok?: boolean;
         lowFunds?: boolean;
         contract?: { paused?: boolean };
         db?: { ok?: boolean };
         demoCustomer?: { canRun?: boolean };
         errors?: string[];
-      };
+      } | null;
+      if (!response.ok) {
+        const detail =
+          body && Array.isArray(body.errors) && body.errors.length > 0
+            ? `: ${body.errors.join("; ")}`
+            : "";
+        throw new Error(`health returned HTTP ${response.status}${detail}`);
+      }
+      if (!body) throw new Error("health returned invalid JSON");
       if (body.ok !== true) {
         const detail = Array.isArray(body.errors) && body.errors.length > 0
           ? body.errors.join("; ")
@@ -452,11 +478,26 @@ async function main(): Promise<void> {
         cache: "no-store",
         signal: AbortSignal.timeout(20_000),
       });
-      if (!response.ok) throw new Error(`health returned HTTP ${response.status}`);
-      const body = (await response.json()) as { watcher?: unknown };
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+      const body = rawBody as { watcher?: unknown; errors?: string[] } | null;
+      if (!body) {
+        throw new Error(`health returned HTTP ${response.status} with no JSON body`);
+      }
+      if (!response.ok && body.watcher === undefined) {
+        const detail =
+          Array.isArray(body.errors) && body.errors.length > 0
+            ? `: ${body.errors.join("; ")}`
+            : "";
+        throw new Error(`health returned HTTP ${response.status}${detail}`);
+      }
       const watcher = body.watcher;
       const value = watcher === null || watcher === undefined ? null : JSON.stringify(watcher);
-      return checkWatcherLedger(value, Math.floor(Date.now() / 1000));
+      return checkWatcherLedger(value, Math.floor(Date.now() / 1000), { failOnStale: true });
     });
   }
 

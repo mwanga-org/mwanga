@@ -5,7 +5,7 @@ import type { HealthSnapshot, PublicHealthSnapshot } from "./api";
 import { checkDbWritable } from "./db";
 import { getEnv } from "./env";
 import { parseDecimalToRaw7 } from "./format";
-import { getWatcherLastRun } from "./watcher";
+import { evaluateWatcherHealth, getWatcherLastRun } from "./watcher";
 
 const OPERATOR_MIN_XLM = 50_000_000n; // 5 XLM
 const OPERATOR_DEMO_MIN_XLM = 10_000_000n; // 1 XLM
@@ -164,10 +164,17 @@ async function buildHealthSnapshot(): Promise<HealthSnapshot> {
   const db = checkDbWritable();
   if (!db.ok) errors.push("database not writable");
 
+  const watcher = getWatcherLastRun();
+  const watcherHealth = evaluateWatcherHealth(watcher, Math.floor(Date.now() / 1000), {
+    enabled: Boolean(env.operatorSecret),
+  });
+  if (!watcherHealth.ok && watcherHealth.message) errors.push(watcherHealth.message);
+
   return {
     ok: contract.matchesAsset && contract.paused !== true && db.ok && errors.length === 0,
     hostedDemo: env.hostedDemo,
-    watcher: getWatcherLastRun(),
+    watcher,
+    watcherHealth,
     contract,
     asset: {
       code: deployment.asset.code,
@@ -189,6 +196,7 @@ export function toPublicHealth(snapshot: HealthSnapshot): PublicHealthSnapshot {
     ok: snapshot.ok,
     hostedDemo: snapshot.hostedDemo,
     watcher: snapshot.watcher,
+    watcherHealth: snapshot.watcherHealth,
     contract: {
       paused: snapshot.contract.paused,
       matchesAsset: snapshot.contract.matchesAsset,

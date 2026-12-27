@@ -23,7 +23,12 @@ vi.mock("../operator", () => ({
 vi.mock("@mwanga/sdk", () => ({ createLeaseClient: mocks.createLeaseClient }));
 vi.mock("../env", () => ({ getEnv: () => ({ operatorSecret: "test-secret" }) }));
 
-import { getWatcherLastRun, runWatcherTick } from "../watcher";
+import {
+  evaluateWatcherHealth,
+  getWatcherLastRun,
+  runWatcherTick,
+  watcherStaleAfterSeconds,
+} from "../watcher";
 
 function lease(overrides: Record<string, unknown> = {}) {
   return {
@@ -170,5 +175,62 @@ describe("payment watcher", () => {
 
     expect(getWatcherLastRun()).toBeNull();
     expect(mocks.getKvValue).toHaveBeenCalledWith("watcher_last_run");
+  });
+});
+
+describe("watcher health check", () => {
+  const base = {
+    at: 1_700_000_000,
+    checked: 10,
+    maxLeaseId: 16,
+    errors: 0,
+    lastError: null,
+  };
+
+  it("passes for a fresh clean ledger", () => {
+    expect(evaluateWatcherHealth(base, base.at + 30)).toMatchObject({
+      ok: true,
+      state: "ok",
+      message: null,
+    });
+  });
+
+  it("fails loudly when the last run recorded errors", () => {
+    const result = evaluateWatcherHealth(
+      { ...base, errors: 2, lastError: "rpc unavailable" },
+      base.at + 10,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.state).toBe("errors");
+    expect(result.message).toContain("2 errors");
+    expect(result.message).toContain("rpc unavailable");
+  });
+
+  it("fails loudly when the ledger stops updating", () => {
+    const staleAfter = watcherStaleAfterSeconds();
+    expect(evaluateWatcherHealth(base, base.at + staleAfter).ok).toBe(true);
+    const result = evaluateWatcherHealth(base, base.at + staleAfter + 1);
+    expect(result.ok).toBe(false);
+    expect(result.state).toBe("stale");
+    expect(result.message).toContain("stopped updating");
+  });
+
+  it("allows a missing ledger during startup grace only", () => {
+    const now = 1_700_000_000;
+    expect(evaluateWatcherHealth(null, now, { startedAt: now - 10 })).toMatchObject({
+      ok: true,
+      state: "starting",
+    });
+    const late = evaluateWatcherHealth(null, now, {
+      startedAt: now - watcherStaleAfterSeconds() - 1,
+    });
+    expect(late.ok).toBe(false);
+    expect(late.state).toBe("missing");
+  });
+
+  it("reports disabled when the watcher has no operator key", () => {
+    const result = evaluateWatcherHealth(null, 1_700_000_000, { enabled: false });
+    expect(result.ok).toBe(true);
+    expect(result.state).toBe("disabled");
   });
 });

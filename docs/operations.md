@@ -26,11 +26,15 @@ Notes:
 
 `/status` shows the public health view from `toPublicHealth(getHealthSnapshot())`. It shows
 contract pause/asset match, asset label, operator XLM readiness, demo customer readiness and
-DB state. It never shows balances, addresses, keys or raw errors.
+DB state. It never shows balances, addresses, keys or raw errors. The Payment watcher panel
+turns red with an alert when the watcher records errors or stops updating. In the same cases
+`/api/health` returns HTTP 503 with `ok: false` and `watcherHealth` explains the problem.
 
 ## Payment watcher
 
 Runs in the Next.js server via instrumentation. Every 30 s (`WATCHER_INTERVAL_MS`) it scans
 known leases with bounded concurrency (`WATCHER_CONCURRENCY`, default 4) and issues tokens
 for paid credit. Issued tokens log `payment-watcher:` lines with lease id, seq and count.
-The last run is stored in `kv` under `watcher_last_run` (time, checked, errors).
+The last run is stored in `kv` under `watcher_last_run` (time, checked, errors). The watcher
+is unhealthy when `errors > 0` or the last run is older than 3 intervals (at least 90 s);
+`npm run doctor -- --remote <url>` fails in that case.
