@@ -1242,3 +1242,15 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - To run the test: install Freighter, switch it to Stellar testnet, import a testnet customer with testnet USDC, create a lease for that customer, then follow `docs/wallet-tests.md`. Record wallet and browser versions, lease id, payment tx hash, token digits, count and simulator result.
 - Previous wallet evidence stays as is: browser wallet-signed `pay` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease #11 on the previous contract instance). Freighter stays wired in code but not empirically tested.
 - Testnet only; testnet USDC has no value.
+
+## 2026-12-27 15:59 UTC — LOBSTR extension browser pay test (blocked: phone pairing required)
+
+- Requested: browser pay flow on `/pay/[leaseId]` with the LOBSTR browser extension already installed on this machine.
+- Installed extension: `LOBSTR Wallet: Stellar, XRP & Solana` `2.2.0` (`ldiagbjmlmjiieclmdkagofdjcgodjle`) in Google Chrome `Profile 1`. Its local extension storage had no account (`allAccounts` empty). The extension has no local key import.
+- Browser run: separate headless Chromium (`Google Chrome for Testing 156.0.8078.4`, Playwright `1.64.1`) with a fresh temporary profile and a copy of the installed LOBSTR extension loaded; the user's Chrome profile was not changed. Opened `http://127.0.0.1:3000/pay/5` on the local dev server.
+- Connect result: the Stellar Wallets Kit connect modal listed LOBSTR as installed and available (no `Install` label). Selecting LOBSTR did not connect; the pay page showed the error banner `Something went wrong. Try again.` and no wallet was connected.
+- Extension popup result: the popup says `Welcome to LOBSTR — Use your LOBSTR wallet with apps in your browser. You approve every request on your phone.` After `Get started` it shows `Connect your wallet — Scan the code with the LOBSTR app.` The extension stores no key locally. It needs the LOBSTR mobile app on a phone to scan the QR code and confirm the connection, and each transaction is approved on the phone.
+- Result: NOT COMPLETED (blocked at wallet pairing). No account connected, no payment transaction, no token issued and no lease created for a LOBSTR account. Tested lease `#5` stayed Active with `0 / 14` paid days and `0` tokens.
+- To finish the test: pair the LOBSTR extension with the LOBSTR mobile app on a phone, use a testnet account with testnet USDC, create a lease for that account, open `/pay/[leaseId]`, connect LOBSTR, pay 1 day, approve on the phone, then confirm the payment is on testnet and record the tx hash, token digits, count and simulator result.
+- Previous wallet evidence stays as is: browser wallet-signed `pay` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease `#11` on the previous contract instance). Freighter is not installed on this machine.
+- Testnet only; testnet USDC has no value.
