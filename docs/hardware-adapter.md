@@ -8,8 +8,8 @@ device integrator can plug in a real meter without changing the contract.
 
 ## Interface
 
-`packages/sdk/src/device-adapter.ts` defines `DeviceAdapter`, `DeviceState` and
-`DeviceTokenEntry`. The adapter is a design aid. It has no runtime use yet.
+No adapter code is implemented yet. This table maps the simulator calls to the firmware
+actions a real adapter would need.
 
 | Simulator call | Adapter call | Real firmware action |
 |---|---|---|
@@ -24,7 +24,7 @@ device integrator can plug in a real meter without changing the contract.
 - The adapter returns the same result shape as the simulator: accepted, used (`value = -2`) or
   invalid (`value = null`), plus `paygEnabled`, `lastCount` and `daysLeft`.
 - The adapter does not call the contract. Payment and token issue stay on the server and chain.
-- The server may store device telemetry (days left, PAYGo state, last count) but never the key.
+- The key is never sent to the server or the chain.
 
 ## Not tested
 
