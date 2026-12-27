@@ -152,7 +152,7 @@ export function OperatorConsole({
             Access key is saved in this browser tab. Lease creation and token issue are unlocked.
           </p>
         ) : (
-          <form onSubmit={handleSaveKey} className="form-actions">
+          <form onSubmit={handleSaveKey} className="operator-key-form">
             <label className="field">
               <span>Operator access key</span>
               <input
@@ -271,7 +271,9 @@ export function OperatorConsole({
                             <div className="muted small">start count {item.device.startCount}</div>
                           </>
                         ) : (
-                          <span className="muted">No device row</span>
+                          <span className="muted">
+                            {hasKey ? "No device row" : "Unlock to view"}
+                          </span>
                         )}
                       </td>
                       <td>
