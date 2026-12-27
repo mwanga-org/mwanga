@@ -441,6 +441,21 @@ export function markStaleDemoRunsFailed(staleBeforeSec: number): void {
     .run(staleBeforeSec);
 }
 
+export function getKvValue(key: string): string | null {
+  const row = getDb().prepare("SELECT value FROM kv WHERE key = ?").get(key) as
+    | { value?: string }
+    | undefined;
+  return row?.value ?? null;
+}
+
+export function setKvValue(key: string, value: string): void {
+  getDb()
+    .prepare(
+      "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    )
+    .run(key, value);
+}
+
 export function checkDbWritable(): { ok: boolean; error?: string } {
   try {
     getDb().prepare("SELECT 1").get();

@@ -1,9 +1,12 @@
 import { getEnv } from "./env";
-import { getDeviceByLeaseId, listLeaseRows } from "./db";
+import { getDeviceByLeaseId, listLeaseRows, setKvValue } from "./db";
 import { issueLeaseToken, readLeaseWithRetry } from "./operator";
 import { createLeaseClient } from "@mwanga/sdk";
 
 const DEFAULT_INTERVAL_MS = 30_000;
+const DEFAULT_CONCURRENCY = 4;
+const LAST_RUN_KEY = "watcher_last_run";
+const ERROR_MAX = 160;
 
 let started = false;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -18,9 +21,26 @@ function intervalMs(): number {
   return DEFAULT_INTERVAL_MS;
 }
 
+function concurrency(): number {
+  const raw = process.env.WATCHER_CONCURRENCY;
+  if (raw && /^\\d+$/.test(raw)) {
+    const value = Number(raw);
+    if (value >= 1 && value <= 8) return value;
+  }
+  return DEFAULT_CONCURRENCY;
+}
+
+function shortError(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message.slice(0, ERROR_MAX);
+  }
+  return "unknown error";
+}
+
 async function processLease(
   client: ReturnType<typeof createLeaseClient>,
   leaseId: number,
+  onError: (leaseId: number, message: string) => void,
 ): Promise<void> {
   const device = getDeviceByLeaseId(leaseId);
   if (!device) return; // no device key means we cannot issue a token
@@ -28,7 +48,8 @@ async function processLease(
   let lease;
   try {
     lease = await readLeaseWithRetry(client, leaseId);
-  } catch {
+  } catch (error) {
+    onError(leaseId, shortError(error));
     return;
   }
   if (lease.status !== "active") return;
@@ -40,12 +61,13 @@ async function processLease(
       console.log(
         `payment-watcher: issued days token lease=${leaseId} seq=${issued.seq} count=${issued.count}`,
       );
-    } catch {
-      // Contract or lock rejected it; the next tick retries.
+    } catch (error) {
+      onError(leaseId, shortError(error));
     }
     try {
       lease = await readLeaseWithRetry(client, leaseId);
-    } catch {
+    } catch (error) {
+      onError(leaseId, shortError(error));
       return;
     }
     if (lease.status !== "active") return;
@@ -61,10 +83,29 @@ async function processLease(
       console.log(
         `payment-watcher: issued ownership token lease=${leaseId} seq=${issued.seq} count=${issued.count}`,
       );
-    } catch {
-      // Retry on the next tick.
+    } catch (error) {
+      onError(leaseId, shortError(error));
     }
   }
+}
+
+async function runPool<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  let index = 0;
+  const workers = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (index < items.length) {
+        const item = items[index];
+        index += 1;
+        await worker(item);
+      }
+    },
+  );
+  await Promise.all(workers);
 }
 
 async function tick(): Promise<void> {
@@ -74,13 +115,28 @@ async function tick(): Promise<void> {
   try {
     const client = createLeaseClient();
     const rows = listLeaseRows(100);
-    for (const row of rows) {
+    let errors = 0;
+    let lastError: string | null = null;
+    const onError = (leaseId: number, message: string) => {
+      errors += 1;
+      lastError = message;
+      console.warn(`payment-watcher: lease=${leaseId} failed: ${message}`);
+    };
+    await runPool(rows, concurrency(), async (row) => {
       try {
-        await processLease(client, row.id);
-      } catch {
-        // Keep watching the other leases.
+        await processLease(client, row.id, onError);
+      } catch (error) {
+        onError(row.id, shortError(error));
       }
-    }
+    });
+    const ledger = {
+      at: Math.floor(Date.now() / 1000),
+      checked: rows.length,
+      lastLeaseId: rows.length > 0 ? rows[0].id : null,
+      errors,
+      lastError,
+    };
+    setKvValue(LAST_RUN_KEY, JSON.stringify(ledger));
   } finally {
     running = false;
   }
