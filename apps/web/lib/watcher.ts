@@ -36,7 +36,10 @@ async function processLease(
   // Issue a days token when paid credit is still untokenised.
   if (lease.paidDays > lease.tokenDays) {
     try {
-      await issueLeaseToken(leaseId, "days");
+      const issued = await issueLeaseToken(leaseId, "days");
+      console.log(
+        `payment-watcher: issued days token lease=${leaseId} seq=${issued.seq} count=${issued.count}`,
+      );
     } catch {
       // Contract or lock rejected it; the next tick retries.
     }
@@ -54,7 +57,10 @@ async function processLease(
     lease.tokenDays === lease.paidDays
   ) {
     try {
-      await issueLeaseToken(leaseId, "ownership");
+      const issued = await issueLeaseToken(leaseId, "ownership");
+      console.log(
+        `payment-watcher: issued ownership token lease=${leaseId} seq=${issued.seq} count=${issued.count}`,
+      );
     } catch {
       // Retry on the next tick.
     }
