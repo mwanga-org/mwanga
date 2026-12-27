@@ -1633,6 +1633,18 @@ a {
   margin: 0;
 }
 
+.customer-lookup-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.customer-lookup-form .field {
+  flex: 1 1 320px;
+}
+
 /* Responsive */
 @media (max-width: 1000px) {
   .hero-panel {

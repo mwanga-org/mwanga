@@ -261,7 +261,7 @@ function RunSummary({
   );
 }
 
-export function DemoPipeline() {
+export function DemoPipeline({ demoCustomer }: { demoCustomer: string }) {
   const [state, setState] = useState<DemoStateDto | null>(() =>
     peekPreloadedJson<DemoStateDto>("/api/demo/state"),
   );
@@ -381,6 +381,15 @@ export function DemoPipeline() {
           <p className="lead">
             One click creates the lease, pays twice, issues three tokens and enters them in the
             simulator. No wallet is needed.
+          </p>
+          <p className="muted small">
+            <Link className="link" href={`/customer/${demoCustomer}`}>
+              Demo customer lease view
+            </Link>{" "}
+            ·{" "}
+            <Link className="link" href="/customer">
+              Look up a customer address
+            </Link>
           </p>
         </div>
         <div className="run-box">

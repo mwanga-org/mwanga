@@ -43,6 +43,11 @@ export default async function CustomerPage({ params }: PageProps) {
             Read-only view for <span className="mono">{shortAddress(address, 6)}</span>. Paid days
             and status come from the testnet contract.
           </p>
+          <p className="muted small">
+            <Link className="link" href="/customer">
+              Look up another customer
+            </Link>
+          </p>
         </div>
       </div>
 

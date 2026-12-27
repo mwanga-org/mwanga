@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getDeployment } from "@mwanga/sdk/addresses";
 import { DemoPipeline } from "@/components/DemoPipeline";
 
 export const metadata: Metadata = {
@@ -8,5 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default function DemoPage() {
-  return <DemoPipeline />;
+  const deployment = getDeployment();
+  return <DemoPipeline demoCustomer={deployment.demoCustomer} />;
 }
