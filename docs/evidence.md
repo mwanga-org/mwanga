@@ -1232,3 +1232,13 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Device row (seed): PASS — 1 device row(s); device key present (not shown; encrypted at rest: legacy/plain)
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
 - Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+
+
+## 2026-12-27 — Freighter extension browser test (not run: extension not installed)
+
+- Requested: browser pay flow on `/pay/[leaseId]` using the Freighter browser extension.
+- Checked this machine: Chrome and Chromium profiles under `~/.config/google-chrome` and `~/.config/chromium`. No Freighter extension is installed. Only the LOBSTR extension (`ldiagbjmlmjiieclmdkagofdjcgodjle`) is present in one profile.
+- Result: NOT RUN. No payment transaction was made and no token was issued for this test. No hash, token digits or wallet version is claimed.
+- To run the test: install Freighter, switch it to Stellar testnet, import a testnet customer with testnet USDC, create a lease for that customer, then follow `docs/wallet-tests.md`. Record wallet and browser versions, lease id, payment tx hash, token digits, count and simulator result.
+- Previous wallet evidence stays as is: browser wallet-signed `pay` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease #11 on the previous contract instance). Freighter stays wired in code but not empirically tested.
+- Testnet only; testnet USDC has no value.

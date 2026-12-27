@@ -1,6 +1,6 @@
 # Wallet Tests
 
-Status: Albedo web wallet tested; browser extension wallet not tested yet.
+Status: Albedo web wallet tested; browser extension wallet not tested yet. On 2026-12-27 the Freighter test could not run because no Freighter extension is installed on the test machine (see `docs/evidence.md`).
 
 The pay page uses Stellar Wallets Kit with `defaultModules()`, which wires Freighter
 (Varial), xBull, Lobstr, Albedo and Hana. The pay flow was proven with the Albedo web wallet
