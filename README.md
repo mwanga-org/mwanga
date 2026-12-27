@@ -41,7 +41,7 @@ Customer  --enter token-->  Device simulator (official OpenPAYGO Meter decoder)
 
 The contract checks credit, status, parity and count order. It cannot check token digits because the device key is not on-chain. The device checks the digits.
 
-Pages: `/` landing (headline, controller demo lease card, 3-step flow, real vs simulated facts, demo and operator links), `/demo` hosted pipeline with a live run panel (what the run does, step progress, elapsed time and a result summary with the three tokens) and live simulator card, `/operator` operator console, `/pay/[leaseId]` customer pay page, `/simulator/[leaseId]` simulated device. Every page shows the testnet banner, a light/dark theme switch (dark mode uses a muted gold for night use), and loading skeletons while data arrives. Links to the demo, operator, pay and simulator pages preload their data behind a short loading screen before the page changes.
+Pages: `/` landing (headline, controller demo lease card, 3-step flow, real vs simulated facts, demo and operator links), `/demo` hosted pipeline with a live run panel (what the run does, step progress, elapsed time and a result summary with the three tokens) and live simulator card, `/operator` operator console with a portfolio summary, `/customer/[address]` read-only customer lease view, `/status` public testnet health, `/pay/[leaseId]` customer pay page, `/simulator/[leaseId]` simulated device. Every page shows the testnet banner, a light/dark theme switch (dark mode uses a muted gold for night use), and loading skeletons while data arrives. Links to the demo, operator, pay and simulator pages preload their data behind a short loading screen before the page changes.
 
 ## How to run
 
@@ -198,16 +198,16 @@ Each device has a 16-byte OpenPAYGO key. The starting code is derived from the k
 
 ## Stretch status
 
-All stretch features are **not built**:
+Stretch status:
 
 | Stretch | Status |
 |---|---|
 | S1 Counter-sync token (999) | Not built |
 | S2 Payment watcher | Built: polls leases every 30 s and issues tokens for paid credit |
-| S3 Operator portfolio view | Not built |
-| S4 Hardware adapter notes | Not built |
+| S3 Operator portfolio view | Started: portfolio summary in the operator console |
+| S4 Hardware adapter notes | Started: design notes and SDK interface only; no hardware tested |
 
-Only MVP features are implemented. There is no testnet proof for any stretch feature, so none is marked built.
+S2 is built and verified on testnet. S3 and S4 are started only (local UI summary and design notes); S1 (counter sync 999) is not built.
 
 ## Security
 
@@ -219,6 +219,10 @@ The trust model, threat notes, key handling, contract guarantees and known limit
 - [`docs/interop.md`](docs/interop.md) — OpenPAYGO library versions, Node version, 80-vector result, lifecycle scenario, parity findings and Python cross-check.
 - [`docs/security.md`](docs/security.md) — security and trust model.
 - [`docs/spikes.md`](docs/spikes.md) — S1–S4 spike results, gates and limits.
+- [`docs/hardware-adapter.md`](docs/hardware-adapter.md) — real-device adapter notes and untested list.
+- [`docs/future-work.md`](docs/future-work.md) — design starts and blockers for follow-up work.
+- [`docs/wallet-tests.md`](docs/wallet-tests.md) — wallet test record and Freighter test plan.
+- [`docs/operations.md`](docs/operations.md) — backup scheduler, status page and watcher notes.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`PRD.md`](PRD.md) — architecture and product requirements.
 
 ## License
