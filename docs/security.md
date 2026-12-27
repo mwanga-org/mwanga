@@ -77,7 +77,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - **Wallet pay path:** browser wallet-signed `pay` on `/pay/[leaseId]` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease `#11`). Browser extension wallets are not proven: the installed LOBSTR extension (`2.2.0`) needs pairing with the LOBSTR mobile app on a phone, and the 2026-12-27 connect test stopped there; Freighter is not installed.
 - **Hosted smoke test:** a browser session with no wallet loaded the hosted app on 2026-12-26 against the redeployed contract, ran `/demo` Run #5 (lease `#6`, 29.0 s, six testnet transactions, three tokens), checked the simulator card showed PAYGo disabled and saw no browser console errors. The earlier `/demo` Run #2 (lease `#19`) and `/simulator/19` replay checks were on the previous contract instance and remain in `docs/evidence.md`.
 - **Hosted rate-limit paths:** `busy` (409), `cooldown` (429 with `Retry-After`), `daily_limit` (429) and `low_funds` (503) were tested on a local production server; see `docs/evidence.md` and `docs/spikes.md`.
-- **Health:** `npm run doctor` passes locally (10 checks) and with `--remote` against the hosted URL (11 checks).
+- **Health:** `npm run doctor` runs 11 local checks (the payment watcher check warns if its last-run ledger is missing or stale) and 13 with `--remote` against the hosted URL (which also checks the remote watcher ledger).
 
 ## 6. Known limits and open security items
 

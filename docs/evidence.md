@@ -1278,3 +1278,37 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Device row (seed): PASS — 2 device row(s); device key present (not shown; encrypted at rest: yes)
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
 - Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+
+
+## 2026-12-27 16:16:48 UTC — Step 5: doctor health check
+
+- Result: 10 pass, 1 warn, 0 fail.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 14.00 USDC; operator 36.00 USDC
+- Operator XLM: PASS — 9996.0019169 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5542509 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: WARN — stale: last run 437s ago (> 90s); checked 2; errors 0
+- Device row (seed): PASS — 2 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+
+
+## 2026-12-27 16:17:20 UTC — Step 5: doctor health check
+
+- Result: 12 pass, 1 warn, 0 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 14.00 USDC; operator 36.00 USDC
+- Operator XLM: PASS — 9996.0019169 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5542509 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: WARN — stale: last run 463s ago (> 90s); checked 2; errors 0
+- Device row (seed): PASS — 2 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+- Remote payment watcher: PASS — last run 5s ago; checked 6; max lease id 12; errors 0

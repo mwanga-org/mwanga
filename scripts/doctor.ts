@@ -15,6 +15,7 @@ import {
   assertTestnet,
   formatAmount7,
   getAccountBalances,
+  getKvValue,
   getSacDecimals,
   loadRootEnv,
   mainWrapper,
@@ -29,6 +30,8 @@ const OPERATOR_MIN_XLM = 5n * RAW7;
 const DEMO_MIN_XLM = 2n * RAW7;
 const DEMO_MIN_ASSET = 7n * RAW7;
 const DEMO_WARN_ASSET = 14n * RAW7;
+const DEFAULT_WATCHER_INTERVAL_MS = 30_000;
+const MIN_WATCHER_STALE_SECONDS = 90;
 
 type Status = "PASS" | "FAIL" | "WARN";
 interface Row {
@@ -70,6 +73,57 @@ function parseArgs(argv: string[]): { remote?: string } {
 
 function push(rows: Row[], check: string, status: Status, detail: string): void {
   rows.push({ check, status, detail });
+}
+
+function watcherStaleAfterSeconds(): number {
+  const raw = process.env.WATCHER_INTERVAL_MS;
+  let intervalMs = DEFAULT_WATCHER_INTERVAL_MS;
+  if (raw && /^\d+$/.test(raw)) {
+    const value = Number(raw);
+    if (value >= 5_000 && value <= 600_000) intervalMs = value;
+  }
+  return Math.max(MIN_WATCHER_STALE_SECONDS, Math.ceil((intervalMs * 3) / 1000));
+}
+
+function checkWatcherLedger(
+  value: string | null,
+  nowSeconds: number,
+): { status: Status; detail: string } {
+  if (value === null) {
+    return {
+      status: "WARN",
+      detail: "missing: no watcher last-run ledger; start the web app and wait for one watcher run",
+    };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    return { status: "WARN", detail: "malformed: last-run ledger is not valid JSON" };
+  }
+  if (!raw || typeof raw !== "object") {
+    return { status: "WARN", detail: "malformed: last-run ledger is not an object" };
+  }
+  const parsed = raw as Record<string, unknown>;
+  const at = parsed.at;
+  const checked = parsed.checked;
+  if (typeof at !== "number" || !Number.isFinite(at) || typeof checked !== "number") {
+    return { status: "WARN", detail: "malformed: last-run ledger lacks at or checked" };
+  }
+  const age = Math.max(0, nowSeconds - at);
+  const staleAfter = watcherStaleAfterSeconds();
+  const errors = typeof parsed.errors === "number" ? parsed.errors : 0;
+  const maxLeaseId = typeof parsed.maxLeaseId === "number" ? parsed.maxLeaseId : null;
+  if (age > staleAfter) {
+    return {
+      status: "WARN",
+      detail: `stale: last run ${age}s ago (> ${staleAfter}s); checked ${checked}; errors ${errors}`,
+    };
+  }
+  return {
+    status: "PASS",
+    detail: `last run ${age}s ago; checked ${checked}; max lease id ${maxLeaseId ?? "none"}; errors ${errors}`,
+  };
 }
 
 async function safeCheck(
@@ -282,6 +336,11 @@ async function main(): Promise<void> {
     return { status: "PASS", detail: "SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)" };
   });
 
+  await safeCheck(rows, "Payment watcher", async () => {
+    if (!db) throw new Error("database unavailable");
+    return checkWatcherLedger(getKvValue(db, "watcher_last_run"), Math.floor(Date.now() / 1000));
+  });
+
   await safeCheck(rows, "Device row (seed)", async () => {
     if (!db) throw new Error("database unavailable");
     const rowsFound = db
@@ -386,6 +445,18 @@ async function main(): Promise<void> {
         status: "PASS",
         detail: `HTTP 200; ok=true; lowFunds=${String(body.lowFunds)}; contract.paused=${String(body.contract?.paused)}; db.ok=${String(body.db?.ok)}; canRun=${String(body.demoCustomer?.canRun)}`,
       };
+    });
+
+    await safeCheck(rows, "Remote payment watcher", async () => {
+      const response = await fetch(`${args.remote}/api/health`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) throw new Error(`health returned HTTP ${response.status}`);
+      const body = (await response.json()) as { watcher?: unknown };
+      const watcher = body.watcher;
+      const value = watcher === null || watcher === undefined ? null : JSON.stringify(watcher);
+      return checkWatcherLedger(value, Math.floor(Date.now() / 1000));
     });
   }
 
