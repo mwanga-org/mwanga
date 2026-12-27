@@ -1325,3 +1325,32 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
   - In the 2-column `health` grid at 760 px and below, the fifth card left an empty cell. The last card now spans both columns when the card count is odd.
 - Checks after the fixes: `npm run typecheck -w web` and `npm run build -w web` passed. Dev server stopped after the check.
 - Limits: this check used the local dev server and the seed/test data; it did not sign a payment or test a wallet. The simulator is simulated hardware. Testnet only; testnet USDC has no value.
+
+## 2026-12-27 15:08–15:10 UTC — Payment watcher proof on testnet (lease #11, Stellar CLI payments)
+
+- Context: current contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B`; local dev server with the in-process payment watcher (`WATCHER_INTERVAL_MS` default 30 s) and local SQLite device row; the hosted app was not involved. Lease `#11` was created via `POST /api/leases` for customer `GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS` and operator `GCPBJUL44ZCJAO5G4RQXIIWXAWWIZRM67DVLCX2F2HVDLTEXD7AHLHLH`: 2 days at `0.50` testnet USDC/day (`5000000` raw), start count `0`, device serial `MWANGA-WATCHER-TEST-1`, `device_hash` `25a5fde57e4a154bb21fecee27fd7db8b53a14b9390e53eee8191d613fe3558c`. Device key not recorded.
+- Two 1-day payments were made with Stellar CLI `stellar contract invoke ... pay` signed by the demo customer key from local `.env` (not recorded), outside the pay page. No issue call was made by hand; the watcher issued all three tokens on its own.
+
+| Step | Tx hash | Ledger (UTC) | Result |
+|---|---|---|---|
+| create_lease | `abbe9177e6b0f7499bb12854873935a14b3591311ca913e1d78e630f652f803b` | `6472072` (`15:07:00`) | Lease `#11` created; Active; 0 of 2 days paid |
+| pay 1 day (Stellar CLI) | `7287bf0f438002910cce63e5353a9151ae0fe981a10a6ecf0717242e440d5f29` | `6472089` (`15:08:25`) | `payment_recorded`: lease 11, days 1, amount7 `5000000`, paid_days 1; USDC transfer customer → operator of `5000000` raw |
+| issue_token Days (watcher) | `cd5680dfff68a92c2b558ada1c3c8b0f47315a51eacbfc0e0bcde7362e3c5bc5` | `6472096` (`15:09:00`) | seq 1; count 2; value 1; token `439086780` |
+| pay 1 day (Stellar CLI) | `f0d7b536991036a8ef990f0e5b8427df52d1c74480faf59f95bd5b3bd96ac301` | `6472101` (`15:09:25`) | `payment_recorded`: lease 11, days 1, amount7 `5000000`, paid_days 2 |
+| issue_token Days (watcher) | `3eb441d944f3448b517ec62e373602776f8dd99523b83ca57258b0ef20882c2e` | `6472108` (`15:10:00`) | seq 2; count 4; value 1; token `046892780` (on-chain number `46892780`) |
+| issue_token Ownership (watcher) | `cd06ae02b094794511ea6e36df458c586077a1cdbfe003705f9db0c45d1a8edd` | `6472109` (`15:10:05`) | seq 3; count 5; value 998; token `052972777` (on-chain number `52972777`); `lease_owned`; status Owned |
+
+- Tx links (Stellar Expert testnet):
+  - create_lease: https://stellar.expert/explorer/testnet/tx/abbe9177e6b0f7499bb12854873935a14b3591311ca913e1d78e630f652f803b
+  - pay 1 day: https://stellar.expert/explorer/testnet/tx/7287bf0f438002910cce63e5353a9151ae0fe981a10a6ecf0717242e440d5f29
+  - issue_token Days seq 1: https://stellar.expert/explorer/testnet/tx/cd5680dfff68a92c2b558ada1c3c8b0f47315a51eacbfc0e0bcde7362e3c5bc5
+  - pay 1 more day: https://stellar.expert/explorer/testnet/tx/f0d7b536991036a8ef990f0e5b8427df52d1c74480faf59f95bd5b3bd96ac301
+  - issue_token Days seq 2: https://stellar.expert/explorer/testnet/tx/3eb441d944f3448b517ec62e373602776f8dd99523b83ca57258b0ef20882c2e
+  - issue_token Ownership seq 3: https://stellar.expert/explorer/testnet/tx/cd06ae02b094794511ea6e36df458c586077a1cdbfe003705f9db0c45d1a8edd
+- Server log lines from the local dev server stdout:
+  - `payment-watcher: issued days token lease=11 seq=1 count=2`
+  - `payment-watcher: issued days token lease=11 seq=2 count=4`
+  - `payment-watcher: issued ownership token lease=11 seq=3 count=5`
+- On-chain final state: lease `#11` status Owned; `paid_days = 2`, `token_days = 2`, `token_seq = 3`, `last_token_count = 5`. `list_tokens(11)` returned seq 1 Days value 1 count 2 token `439086780`, seq 2 Days value 1 count 4 token `46892780`, seq 3 Ownership value 998 count 5 token `52972777`. Count order `2 → 4 → 5` (days even, ownership odd).
+- Timing: first days token issued 35 s after payment 1; second days token issued 35 s after payment 2; ownership token issued 5 s after the second days token.
+- What this proves: payments sent outside the pay page (direct Stellar CLI) were detected by the payment watcher and turned into days tokens and then the 998 ownership token, with no browser wallet and no manual issue call. Limits: local dev server and local SQLite only; hosted watcher is covered by the hosted health checks above; simulator entry of these tokens was not part of this run; testnet only; testnet USDC has no value.
