@@ -132,7 +132,7 @@ export async function runWatcherTick(): Promise<void> {
     const ledger = {
       at: Math.floor(Date.now() / 1000),
       checked: rows.length,
-      lastLeaseId: rows.length > 0 ? rows[0].id : null,
+      maxLeaseId: rows.reduce((max, row) => Math.max(max, row.id), 0) || null,
       errors,
       lastError,
     };
