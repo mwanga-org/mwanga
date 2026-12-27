@@ -1312,3 +1312,16 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
 - Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
 - Remote payment watcher: PASS — last run 5s ago; checked 6; max lease id 12; errors 0
+
+## 2026-12-27 — Browser check: /operator, /customer/[address] and /status (portfolio + layout fixes)
+
+- Setup: local Next.js dev server at `http://127.0.0.1:3000`; browser check with the Freebuff local browser tab (Chromium) at `1280×900` and `600×900`; no wallet connected; no console errors on any of the three pages. All three returned HTTP 200.
+- `/operator`: portfolio summary showed Leases 2, Active 1 (1 owned, 0 cancelled), Paid days 2 of 16 total days, Unissued credit 0 days, Asset Testnet USDC. The lease ledger showed lease `#11` Owned 2/2 days and lease `#5` Active 0/14 days. The API with the operator key returned device rows for both leases, and the portfolio API values matched the page (`totalLeases: 2, active: 1, owned: 1, cancelled: 0, paidDays: 2, totalDays: 16, unissuedCredit: 0, unavailable: 0`).
+- `/customer/GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS`: read-only view listed 11 leases from the testnet contract (rows `#1`–`#11`) with status, paid/total days, token days and price 0.50 USDC/day; for example `#1` Owned 14/14, `#2` Cancelled 0/14 and `#5` Active 0/14. Each row linked to the pay page and simulator; no operator actions were shown.
+- `/status`: five health cards (Contract, Asset, Operator, Demo customer, Service) showed ready/healthy states and the page showed `All checks pass.` (The payment watcher panel was added later the same day, and the hosted status URL was redeployed after that change.)
+- Layout and UI fixes found in this check (commit `0075bdd`):
+  - Operator access form overlapped and was too tight at 600 px width. Added `.operator-key-form` wrap layout with gap; help text now sits below the input and button. Checked at 1280×900 and 600×900.
+  - Device column showed `No device row` before unlocking, even when a device row existed (the API hides device fields without the operator key). It now shows `Unlock to view` when no operator key is stored, and `No device row` only after unlock when no row exists.
+  - In the 2-column `health` grid at 760 px and below, the fifth card left an empty cell. The last card now spans both columns when the card count is odd.
+- Checks after the fixes: `npm run typecheck -w web` and `npm run build -w web` passed. Dev server stopped after the check.
+- Limits: this check used the local dev server and the seed/test data; it did not sign a payment or test a wallet. The simulator is simulated hardware. Testnet only; testnet USDC has no value.
