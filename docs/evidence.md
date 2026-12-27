@@ -1354,3 +1354,37 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - On-chain final state: lease `#11` status Owned; `paid_days = 2`, `token_days = 2`, `token_seq = 3`, `last_token_count = 5`. `list_tokens(11)` returned seq 1 Days value 1 count 2 token `439086780`, seq 2 Days value 1 count 4 token `46892780`, seq 3 Ownership value 998 count 5 token `52972777`. Count order `2 → 4 → 5` (days even, ownership odd).
 - Timing: first days token issued 35 s after payment 1; second days token issued 35 s after payment 2; ownership token issued 5 s after the second days token.
 - What this proves: payments sent outside the pay page (direct Stellar CLI) were detected by the payment watcher and turned into days tokens and then the 998 ownership token, with no browser wallet and no manual issue call. Limits: local dev server and local SQLite only; hosted watcher is covered by the hosted health checks above; simulator entry of these tokens was not part of this run; testnet only; testnet USDC has no value.
+
+
+## 2026-12-27 16:35:42 UTC — Step 5: fund demo customer USDC from operator
+
+- Top-up from operator to demo customer: `3da7b6f0a2e50cc703d7be4559002f1f9a987777336c81521872d88fafe0c527` (https://stellar.expert/explorer/testnet/tx/3da7b6f0a2e50cc703d7be4559002f1f9a987777336c81521872d88fafe0c527).
+- Demo customer USDC: 13.50 → 50.00; operator USDC: 36.50 → 0.00; target 50.00.
+- XLM: operator 9995.9395522, demo customer 9975.5526752.
+- Testnet only; testnet USDC has no value.
+
+## 2026-12-27 16:31–16:36 UTC — Hosted deploy (main) and live payment watcher proof (lease #13)
+
+- Railway project `mwanga-s4`, service `web`, production, https://mwanga.up.railway.app. Deployed main `f9536a3` with `railway up --service web --detach`; deployment `82c7d771-d842-4fab-b279-25d3949e1e8d` reached `SUCCESS`.
+- Hosted checks after deploy:
+  - `/status` returned HTTP 200; the Payment watcher panel showed `Last run clean`, last run `2026-12-27 16:34:46 UTC`, 7 leases checked, max lease id 13, errors 0; banner `All checks pass.`
+  - `/customer` returned HTTP 200 (address lookup form) and `/customer/GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS` returned HTTP 200.
+  - `GET /api/health` returned `ok: true`, `lowFunds: false`, `watcher`: `at` `1798389286` (2026-12-27 16:34:46 UTC), `checked: 7`, `maxLeaseId: 13`, `errors: 0`, `lastError: null`.
+  - `GET /api/leases` returned `portfolio`: 6 leases before the watcher test (0 active, 6 owned, 84 of 84 days paid, 0 unissued credit) and 7 leases after lease #13 (0 active, 7 owned, 85 of 85 days paid, 0 unissued credit, 0 unavailable). A hosted browser check of `/operator` showed the portfolio cards: Leases 6, Active 0 (6 owned, 0 cancelled), Paid days 84 of 84 total days, Unissued credit 0 days, Asset Testnet USDC.
+- Live watcher proof on the host (payment made outside the demo):
+  - Lease `#13` was created on the hosted app through `POST /api/leases` for the demo customer: 1 day at `0.50` testnet USDC/day, device serial `MWANGA-HOSTED-WATCHER-20261227`, device id `da183e54278d5dbde1210dc892254a44`, `device_hash` `dd9233893009b74e6a1846763e5fce15945f664d099c62270c0fa59524282de9`. Device key not recorded.
+  - create_lease tx `558fed957ffa3dbd6b2f212c29f8ecdb9da2084c91ddd51cbf20971a5113aab7`, ledger `6473108` (`16:33:20 UTC`).
+  - Payment with Stellar CLI `stellar contract invoke ... pay` (demo customer key from local `.env`, not recorded; no browser wallet, no pay page): 1 day, tx `f246d0fc411d600c49a7ce9df3ac52be62d23254aa73af5bb51bad4d21911493`, ledger `6473112` (`16:33:40 UTC`); `payment_recorded` paid_days 1, USDC transfer `5000000` raw from customer to operator. No manual issue call was made.
+  - Hosted watcher issued the days token automatically: seq 1, count 2, value 1, token `612619985`, tx `e48bbc0292c293c97f8e4670522b34b2fbb7a85b65e7b6fe4a7485b254066aa5`, ledger `6473114` (`16:33:50 UTC`, 10 s after the payment).
+  - Hosted watcher issued the ownership token automatically: seq 2, count 3, value 998, token `946964982`, tx `db9f15b1a820ea19779503799b044000109d3e373aa373485970eab13c11470a`, ledger `6473115` (`16:33:55 UTC`); `lease_owned`; status Owned.
+  - Hosted server logs (`railway logs --service web --lines 200`) showed:
+    - `payment-watcher: issued days token lease=13 seq=1 count=2`
+    - `payment-watcher: issued ownership token lease=13 seq=2 count=3`
+  - Hosted `GET /api/leases` after the run: lease `#13` status `owned`, paid_days 1, token_days 1, token_seq 2, last_token_count 3, tokens `612619985` (Days, count 2, value 1) and `946964982` (Ownership, count 3, value 998).
+- Links: health https://mwanga.up.railway.app/api/health ; status https://mwanga.up.railway.app/status ; transactions:
+  - create_lease: https://stellar.expert/explorer/testnet/tx/558fed957ffa3dbd6b2f212c29f8ecdb9da2084c91ddd51cbf20971a5113aab7
+  - pay 1 day (Stellar CLI): https://stellar.expert/explorer/testnet/tx/f246d0fc411d600c49a7ce9df3ac52be62d23254aa73af5bb51bad4d21911493
+  - issue_token Days seq 1: https://stellar.expert/explorer/testnet/tx/e48bbc0292c293c97f8e4670522b34b2fbb7a85b65e7b6fe4a7485b254066aa5
+  - issue_token Ownership seq 2: https://stellar.expert/explorer/testnet/tx/db9f15b1a820ea19779503799b044000109d3e373aa373485970eab13c11470a
+- Top-up after the test: `npm run fund` tx `3da7b6f0a2e50cc703d7be4559002f1f9a987777336c81521872d88fafe0c527` restored demo customer `13.50 → 50.00` USDC and operator `36.50 → 0.00` USDC. Hosted health after top-up: `ok: true`, `lowFunds: false`, `canRun: true`, watcher ledger `checked: 7`, `maxLeaseId: 13`, `errors: 0`.
+- What this proves: the deployed hosted app now serves `/status`, `/customer`, `/customer/[address]`, the watcher ledger and the portfolio view, and the hosted watcher turns a payment made outside the demo into the days and ownership tokens automatically. Limits: the device remains a simulator; no real hardware was tested; testnet only; testnet USDC has no value.
