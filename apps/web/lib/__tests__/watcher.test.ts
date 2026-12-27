@@ -23,7 +23,7 @@ vi.mock("../operator", () => ({
 vi.mock("@mwanga/sdk", () => ({ createLeaseClient: mocks.createLeaseClient }));
 vi.mock("../env", () => ({ getEnv: () => ({ operatorSecret: "test-secret" }) }));
 
-import { runWatcherTick } from "../watcher";
+import { getWatcherLastRun, runWatcherTick } from "../watcher";
 
 function lease(overrides: Record<string, unknown> = {}) {
   return {
@@ -143,5 +143,32 @@ describe("payment watcher", () => {
     expect(ledger.errors).toBe(1);
     expect(ledger.lastError).toBe("boom");
     warn.mockRestore();
+  });
+
+  it("returns the stored ledger for valid JSON", () => {
+    mocks.getKvValue.mockReturnValueOnce(
+      JSON.stringify({ at: 1700000000, checked: 3, maxLeaseId: 9, errors: 1, lastError: "boom" }),
+    );
+
+    expect(getWatcherLastRun()).toEqual({
+      at: 1700000000,
+      checked: 3,
+      maxLeaseId: 9,
+      errors: 1,
+      lastError: "boom",
+    });
+  });
+
+  it("returns null for malformed JSON", () => {
+    mocks.getKvValue.mockReturnValueOnce("{not json");
+
+    expect(getWatcherLastRun()).toBeNull();
+  });
+
+  it("returns null when no ledger is stored", () => {
+    mocks.getKvValue.mockReturnValueOnce(null);
+
+    expect(getWatcherLastRun()).toBeNull();
+    expect(mocks.getKvValue).toHaveBeenCalledWith("watcher_last_run");
   });
 });
