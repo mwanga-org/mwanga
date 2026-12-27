@@ -1254,3 +1254,27 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - To finish the test: pair the LOBSTR extension with the LOBSTR mobile app on a phone, use a testnet account with testnet USDC, create a lease for that account, open `/pay/[leaseId]`, connect LOBSTR, pay 1 day, approve on the phone, then confirm the payment is on testnet and record the tx hash, token digits, count and simulator result.
 - Previous wallet evidence stays as is: browser wallet-signed `pay` passed with the Albedo web wallet via Stellar Wallets Kit on testnet (lease `#11` on the previous contract instance). Freighter is not installed on this machine.
 - Testnet only; testnet USDC has no value.
+
+## 2026-12-27 16:05 UTC — Hosted redeploy: payment watcher and portfolio summary live
+
+- Railway project `mwanga-s4`, service `web`, production, URL https://mwanga.up.railway.app; deployed with `railway up --service web --detach`. Deployment `9177fc5e-25c8-4feb-bd52-d100825a62d2` reached `SUCCESS`.
+- Hosted `GET /api/health` returned `watcher`: `at` `1798387478` (2026-12-27 16:04:38 UTC), `checked: 6`, `maxLeaseId: 12`, `errors: 0`, `lastError: null`.
+- Hosted `GET /api/leases` returned `portfolio`: `totalLeases: 6`, `active: 0`, `owned: 6`, `cancelled: 0`, `paidDays: 84`, `totalDays: 84`, `unissuedCredit: 0`, `unavailable: 0`.
+- `npm run doctor -- --remote https://mwanga.up.railway.app`: 11 pass, 0 warn, 0 fail; remote `/api/health` `ok: true`, `lowFunds: false`, `contract.paused: false`, `db.ok: true`, `canRun: true`; demo customer 14.00 USDC, operator 36.00 USDC.
+- Testnet only; testnet USDC has no value.
+
+
+## 2026-12-27 16:04:48 UTC — Step 5: doctor health check
+
+- Result: 11 pass, 0 warn, 0 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 14.00 USDC; operator 36.00 USDC
+- Operator XLM: PASS — 9996.0019169 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5542509 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Device row (seed): PASS — 2 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
