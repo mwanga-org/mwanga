@@ -1,9 +1,7 @@
 import { getEnv } from "./env";
 import {
-  acquireLeaseLock,
   getDeviceByLeaseId,
   listLeaseRows,
-  releaseLeaseLock,
 } from "./db";
 import { issueLeaseToken, readLeaseWithRetry } from "./operator";
 import { createLeaseClient } from "@mwanga/sdk";
