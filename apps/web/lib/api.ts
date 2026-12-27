@@ -164,6 +164,7 @@ export interface HealthSnapshot {
 export interface PublicHealthSnapshot {
   ok: boolean;
   hostedDemo: boolean;
+  watcher: WatcherLastRunDto | null;
   contract: {
     paused: boolean | null;
     matchesAsset: boolean;

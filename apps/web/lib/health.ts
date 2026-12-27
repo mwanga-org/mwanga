@@ -188,6 +188,7 @@ export function toPublicHealth(snapshot: HealthSnapshot): PublicHealthSnapshot {
   return {
     ok: snapshot.ok,
     hostedDemo: snapshot.hostedDemo,
+    watcher: snapshot.watcher,
     contract: {
       paused: snapshot.contract.paused,
       matchesAsset: snapshot.contract.matchesAsset,
