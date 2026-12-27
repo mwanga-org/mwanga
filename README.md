@@ -157,7 +157,19 @@ Mwanga does not claim to be the first PAYGo work on Stellar. Earlier public work
 - FRED Energy, "Demonstrating USDC to PAYGO token generation using the Stellar network" (2022): https://fredenergy.org/news/demonstrating-usdc-to-paygo-token-generation-using-the-stellar-network
 - arkreen, "The next generation of PAYGo: connecting onchain capital with community energy" (2026): https://www.arkreen.com/blog/the-next-generation-of-paygo-connecting-onchain-capital-with-community-energy
 
-What Mwanga adds: a lease product with a shared on-chain lease ledger, direct customer-to-operator USDC payments, real OpenPAYGO token issuance through the official library, a simulator with the official decoder, an operator console, a pay page, one-command local setup and a hosted one-button demo. OpenPAYGO Token is an open standard and is not ours.
+What is the same as prior art: both FRED Energy and arkreen move value on Stellar and turn it into OpenPAYGO tokens. Mwanga does not claim novelty in that idea.
+
+What Mwanga adds on top, and what a judge can verify from this repository:
+
+- A **shared on-chain lease ledger**: lease id, customer, operator, price per day, total days, paid days, token days, last token count, token records, status. Credit, status, parity and count order are enforced by the contract, not by a server.
+- **Direct customer-to-operator USDC transfer inside `pay`**: the contract holds no funds and has no deposit, withdraw or fee function.
+- **Real OpenPAYGO token issuance through the official library** (`openpayg-token-node@1.0.0`), with 80/80 official vectors and a Python cross-check, not a reimplementation.
+- **An official-decoder simulator** that rejects replayed tokens (`value = -2`) and keeps accepted tokens in SQLite.
+- **Operator console** (create lease, view credit, issue days or 998 ownership token) and a **customer pay page** that signs `pay` in the browser.
+- **One-command local setup** (`npm run demo`) and a **hosted one-button demo** with no wallet and transaction links.
+- **Honest limits** written down: no mainnet, no hardware, no watcher, no refunds, no audit claim.
+
+OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](docs/security.md).
 
 ## Testnet limits
 
@@ -165,14 +177,14 @@ What Mwanga adds: a lease product with a shared on-chain lease ledger, direct cu
 - **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. No real hardware, firmware or keypad was tested.
 - **Test keys in the demo.** The demo operator and demo customer keys are testnet keys on the server. Device keys are test keys in the server SQLite file. A live service would need a KMS or HSM and per-operator key custody.
 - **Contract trust boundary.** The contract enforces payment destination, payer identity, credit bounds, status, token order and ownership. It cannot verify token digits; the device does. The operator is trusted to issue and deliver tokens after payment. There is no payment watcher, so a payment made outside the pay page does not automatically issue a token.
-- **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Refunds are off-chain business policy and are not implemented.
-- **Wallets.** Browser wallet-signed `pay` was tested with the Albedo web wallet via Stellar Wallets Kit. Browser extension wallets such as Freighter were not tested. The hosted demo needs no wallet.
+- **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; any refund or dispute is an off-chain business matter and is not implemented here. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk.
+- **Wallets.** Browser wallet-signed `pay` was tested with the Albedo web wallet via Stellar Wallets Kit. The kit is initialised with `defaultModules()`, which includes Freighter (Varial), xBull, Lobstr, Albedo and Hana, so Freighter is wired in the code but was not empirically tested with an installed extension. The hosted demo needs no wallet.
 - **Hosted demo.** One run at a time, 30 s cooldown, 20 runs per day, low-funds guard. The hosted app uses a single Node process and persistent SQLite on a mounted disk; do not use a serverless or ephemeral filesystem. Hosted uptime is not guaranteed. Each run spends 7.00 testnet USDC from the demo customer; run `npm run fund` to recycle it back to 50.00.
 - **Simulator limits.** Days left count from simulator rebuild time. Counts, replay rejection and PAYGo state are exact rebuilds from accepted tokens. The waiting period after an invalid token lives in server memory and resets on restart.
 - **Protocol limits.** Fixed asset set in the contract at deploy (testnet USDC). Payments are 1, 3 or 7 days (contract accepts 1..=7). Demo lease is 14 days at 0.50 USDC/day. No mobile money, cards, banks, KYC, credit, loans, multi-asset leases, swaps, bridging or privacy.
 - **Unsupported verification; CI observed.** `stellar contract verify` is not supported by pinned Stellar CLI `30.0.1`; no source/WASM verification claim is made. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; one Node.js 20 deprecation annotation for `actions/checkout@v4`). `node:sqlite` is experimental and prints a warning.
 - **Market context.** The product serves time-based PAYGo devices that use OpenPAYGO Token. The MVP demo device is a solar home system.
-- **Not yet done.** The 90-second demo video (Step 7) and the DoraHacks submission (Step 8) are still pending.
+- **Not yet done.** The 90-second demo video (Step 7) and the DoraHacks submission (Step 8) are still pending. Drafts: [`docs/video-script.md`](docs/video-script.md) and [`docs/dorahacks-submission.md`](docs/dorahacks-submission.md).
 
 ## What is mocked (the device)
 
