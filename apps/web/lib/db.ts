@@ -92,6 +92,16 @@ CREATE TABLE IF NOT EXISTS lease_locks (
   expires_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS device_telemetry (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  days_left REAL NOT NULL,
+  payg_enabled INTEGER NOT NULL,
+  last_count INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_device_telemetry ON device_telemetry(device_id, at DESC);
+
 CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -461,6 +471,45 @@ export function setKvValue(key: string, value: string): void {
       "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
     )
     .run(key, value);
+}
+
+export interface TelemetryRow {
+  at: number;
+  daysLeft: number;
+  paygEnabled: boolean;
+  lastCount: number;
+}
+
+export function recordDeviceTelemetry(
+  deviceId: string,
+  snapshot: { daysLeft: number; paygEnabled: boolean; lastCount: number },
+): void {
+  const now = Math.floor(Date.now() / 1000);
+  const db = getDb();
+  const last = db
+    .prepare("SELECT at FROM device_telemetry WHERE device_id = ? ORDER BY at DESC LIMIT 1")
+    .get(deviceId) as { at?: number } | undefined;
+  if (last?.at !== undefined && now - last.at < 60) return;
+  db.prepare(
+    "INSERT INTO device_telemetry (device_id, at, days_left, payg_enabled, last_count) VALUES (?, ?, ?, ?, ?)",
+  ).run(deviceId, now, snapshot.daysLeft, snapshot.paygEnabled ? 1 : 0, snapshot.lastCount);
+}
+
+export function getLatestDeviceTelemetry(deviceId: string): TelemetryRow | null {
+  const row = getDb()
+    .prepare(
+      "SELECT at, days_left, payg_enabled, last_count FROM device_telemetry WHERE device_id = ? ORDER BY at DESC LIMIT 1",
+    )
+    .get(deviceId) as
+    | { at: number; days_left: number; payg_enabled: number; last_count: number }
+    | undefined;
+  if (!row) return null;
+  return {
+    at: row.at,
+    daysLeft: row.days_left,
+    paygEnabled: Boolean(row.payg_enabled),
+    lastCount: row.last_count,
+  };
 }
 
 export function checkDbWritable(): { ok: boolean; error?: string } {

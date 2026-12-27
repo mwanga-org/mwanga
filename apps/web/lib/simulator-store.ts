@@ -6,7 +6,9 @@ import {
   appendEnteredToken,
   getDeviceById,
   getEnteredTokens,
+  getLatestDeviceTelemetry,
   parseEnteredTokens,
+  recordDeviceTelemetry,
 } from "./db";
 import type { DeviceRow } from "./db";
 import { HttpError } from "./http";
@@ -39,13 +41,27 @@ function lockedMinutes(meter: Meter): number | undefined {
   return Math.max(1, Math.ceil(remaining / 60_000));
 }
 
+function saveTelemetry(deviceId: string, view: SimulatorStateDto["view"]): void {
+  try {
+    recordDeviceTelemetry(deviceId, {
+      daysLeft: view.daysLeft,
+      paygEnabled: view.paygEnabled,
+      lastCount: view.lastCount,
+    });
+  } catch {
+    // Telemetry must never break the simulator.
+  }
+}
+
 export function getSimulatorState(device: DeviceRow): SimulatorStateDto {
   const meter = getOrBuildMeter(device);
   const view = simulatorView(meter, null);
+  saveTelemetry(device.id, view);
   return {
     view,
     enteredTokens: getEnteredTokens(device.id),
     lockedMinutes: lockedMinutes(meter),
+    telemetry: getLatestDeviceTelemetry(device.id),
   };
 }
 
@@ -60,9 +76,11 @@ export function enterSimulatorToken(deviceId: string, token: string): SimulatorS
   if (view.result === "accepted") {
     appendEnteredToken(device.id, token);
   }
+  saveTelemetry(device.id, view);
   return {
     view,
     enteredTokens: getEnteredTokens(device.id),
     lockedMinutes: view.result === "invalid" ? lockedMinutes(meter) : undefined,
+    telemetry: getLatestDeviceTelemetry(device.id),
   };
 }

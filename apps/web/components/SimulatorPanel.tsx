@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { SimulatorStateDto } from "@/lib/api";
 import { describeError, getJson, peekPreloadedJson, postJson } from "@/lib/api";
-import { tokenTypeLabel } from "@/lib/format";
+import { formatUtcTime, tokenTypeLabel } from "@/lib/format";
 import { SimulatorSkeleton } from "./Skeletons";
 
 const KEYPAD_ROWS = [
@@ -144,6 +144,11 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
               </dd>
             </div>
           </dl>
+          <p className="muted small">
+            {data.telemetry
+              ? `Latest telemetry snapshot: ${formatUtcTime(data.telemetry.at)} — ${data.telemetry.daysLeft.toFixed(2)} days left, ${data.telemetry.paygEnabled ? "PAYGo on" : "PAYGo off"}, last count ${data.telemetry.lastCount}.`
+              : "No telemetry snapshot yet."}
+          </p>
         </section>
 
         <section className="panel sim-entry">

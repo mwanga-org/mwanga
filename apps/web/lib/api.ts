@@ -219,10 +219,18 @@ export interface DemoRunSummaryDto {
   error: string | null;
 }
 
+export interface TelemetryDto {
+  at: number;
+  daysLeft: number;
+  paygEnabled: boolean;
+  lastCount: number;
+}
+
 export interface SimulatorStateDto {
   view: SimulatorView;
   enteredTokens: string[];
   lockedMinutes?: number;
+  telemetry: TelemetryDto | null;
 }
 
 export interface DemoStateDto {
