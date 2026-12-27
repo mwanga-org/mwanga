@@ -1639,3 +1639,19 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Hosted `/status` returned HTTP 200 and showed the Payment watcher panel: `Last run clean`, last run `2026-12-27 17:18:25 UTC`, 12 leases checked, max lease id 18, errors 0, banner `All checks pass.`
 - Hosted `/api/health` returned `ok: true`, `lowFunds: false`, watcher `at` `1798391905` (17:18:25 UTC), `checked: 12`, `maxLeaseId: 18`, `errors: 0`, `lastError: null`; `watcherHealth`: `ok: true`, `state: ok`, `ageSeconds: 17`, `staleAfterSeconds: 90`, `message: null`; `errors: []`.
 - `npm run doctor -- --remote https://mwanga.up.railway.app` exited 0: `12 pass, 1 warn, 0 fail`. Remote `/api/health` passed; remote payment watcher passed (last run 28 s ago; checked 12; max lease id 18; errors 0). The single warn is the local watcher check (no local web process). Testnet only; testnet USDC has no value.
+
+## 2026-12-27 17:36–17:40 UTC — Lease #13 tokens entered in the hosted simulator
+
+- Browser: fresh incognito tab opened https://mwanga.up.railway.app/simulator/13 (lease #13, the hosted watcher proof lease). Tokens from the watcher proof: days token `612619985` (count 2, value 1) and ownership token `946964982` (count 3, value 998).
+- Before entry: page showed `PAYGo on`, Days left `0.00 days`, Last token count `0`, Used counts `None`. `GET /api/leases/13/sim` returned `paygEnabled: true`, `lastCount: 0`, `daysLeft: 0`, `enteredTokens: []`; telemetry snapshot `2026-12-27 17:35:55 UTC` — `0.00 days left, PAYGo on, last count 0`.
+- Entered days token `612619985` in the browser (typed into the 9-digit token field and clicked `Enter token`):
+  - Page result: `Token accepted. Value 1 (Add Time), count 2. 1.00 days on the device.`
+  - Device state after entry: `PAYGo on`; Days left `1.00 days`; Last token count `2`; Used counts `2`; Accepted tokens `1` (`612619985`).
+  - `GET /api/leases/13/sim`: `paygEnabled: true`, `lastCount: 2`, `daysLeft: 1`, `usedCounts: [2]`, `enteredTokens: ["612619985"]`; telemetry snapshot `2026-12-27 17:37:17 UTC` — `1.00 days left, PAYGo on, last count 2`.
+- Entered ownership token `946964982` in the browser (typed into the same field and clicked `Enter token`):
+  - Page result: `Token accepted. Value 998 (Set Time), count 3. PAYGo is now disabled.`
+  - Device state after entry: `PAYGo disabled`; `Device is owned. No more tokens are needed.`; Days left `1.00 days`; Last token count `3`; Accepted tokens `2` (`612619985`, `946964982`).
+  - `GET /api/leases/13/sim`: `paygEnabled: false`, `lastCount: 3`, `daysLeft: 1`, `enteredTokens: ["612619985", "946964982"]`; telemetry snapshot after reload `2026-12-27 17:40:01 UTC` — `1.00 days left, PAYGo off, last count 3`.
+- Browser console had no errors.
+- Links: simulator https://mwanga.up.railway.app/simulator/13 ; simulator state https://mwanga.up.railway.app/api/leases/13/sim ; lease https://mwanga.up.railway.app/api/leases/13 ; earlier lease #13 token transactions: [days token](https://stellar.expert/explorer/testnet/tx/e48bbc0292c293c97f8e4670522b34b2fbb7a85b65e7b6fe4a7485b254066aa5) and [ownership token](https://stellar.expert/explorer/testnet/tx/db9f15b1a820ea19779503799b044000109d3e373aa373485970eab13c11470a).
+- What this proves: the hosted simulator, running the official OpenPAYGO decoder, accepts the two tokens that the hosted watcher issued automatically after a direct CLI payment on lease #13. The days token adds 1.00 day and puts the token count at 2; the 998 ownership token moves the count to 3, disables PAYGo and marks the device owned. Limits: simulator device only; no real hardware was tested; testnet only; testnet USDC has no value.
