@@ -71,6 +71,7 @@ Environment names (no secret values are listed here):
 | `HOSTED_DEMO` | `1` enables the hosted demo page and run API |
 | `DEMO_DAILY_RUNS`, `DEMO_COOLDOWN_MS` | Hosted demo total daily run cap (default 20) and cooldown (default 30000 ms) |
 | `DEMO_IP_DAILY_RUNS` | Per-visitor daily demo run cap (default 5) |
+| `WATCHER_INTERVAL_MS`, `WATCHER_CONCURRENCY` | Payment watcher poll interval in ms (default 30000; 5000–600000) and lease checks at once (default 4; 1–8) |
 | `BACKUP_KEY` | Optional 64-hex key for `npm run backup`; if unset, a key is derived from `OPERATOR_SECRET`. |
 | `DEPLOY_SECRET` | Deployment scripts only. Never set on the host. |
 | `E2E_TIMEOUT_MS` | `e2e` script timeout (default 180000 ms) |
