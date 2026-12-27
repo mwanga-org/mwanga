@@ -108,7 +108,7 @@ async function runPool<T>(
   await Promise.all(workers);
 }
 
-async function tick(): Promise<void> {
+export async function runWatcherTick(): Promise<void> {
   if (running) return;
   if (!getEnv().operatorSecret) return;
   running = true;
@@ -145,8 +145,8 @@ async function tick(): Promise<void> {
 export function startPaymentWatcher(): void {
   if (started) return;
   started = true;
-  void tick();
+  void runWatcherTick();
   timer = setInterval(() => {
-    void tick();
+    void runWatcherTick();
   }, intervalMs());
 }
