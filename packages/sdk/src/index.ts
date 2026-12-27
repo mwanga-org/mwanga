@@ -6,3 +6,4 @@ export * from "./policy";
 export * from "./links";
 export * from "./events";
 export * from "./contracts";
+export * from "./device-adapter";

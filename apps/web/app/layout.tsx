@@ -69,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="nav" aria-label="Main navigation">
               <Link href="/demo">Demo</Link>
               <Link href="/operator">Operator</Link>
+              <Link href="/status">Status</Link>
               <Link className="nav-cta" href="/demo">
                 Run demo
               </Link>

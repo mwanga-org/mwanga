@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type {
   CreateLeaseResponseDto,
@@ -109,6 +109,26 @@ export function OperatorConsole({
     void refresh();
   }
 
+  const portfolio = useMemo(() => {
+    let active = 0;
+    let owned = 0;
+    let cancelled = 0;
+    let paidDays = 0;
+    let totalDays = 0;
+    let unissued = 0;
+    for (const item of leases) {
+      const lease = item.lease;
+      if (!lease) continue;
+      if (lease.status === "active") active += 1;
+      else if (lease.status === "owned") owned += 1;
+      else cancelled += 1;
+      paidDays += lease.paidDays;
+      totalDays += lease.totalDays;
+      unissued += item.credit;
+    }
+    return { total: leases.length, active, owned, cancelled, paidDays, totalDays, unissued };
+  }, [leases]);
+
   return (
     <div className="stack-lg">
       <div className="page-head">
@@ -160,6 +180,34 @@ export function OperatorConsole({
       {hasKey ? (
         <CreateLeaseForm defaultCustomer={demoCustomer} assetLabel={assetLabel} onCreated={handleCreated} />
       ) : null}
+
+      <section className="health" aria-label="Operator portfolio">
+        <div className="health-item">
+          <span className="health-label">Leases</span>
+          <span className="health-value">{portfolio.total}</span>
+          <span className="health-note">In this ledger</span>
+        </div>
+        <div className="health-item">
+          <span className="health-label">Active</span>
+          <span className="health-value">{portfolio.active}</span>
+          <span className="health-note">{portfolio.owned} owned, {portfolio.cancelled} cancelled</span>
+        </div>
+        <div className="health-item">
+          <span className="health-label">Paid days</span>
+          <span className="health-value">{portfolio.paidDays}</span>
+          <span className="health-note">of {portfolio.totalDays} total days</span>
+        </div>
+        <div className="health-item">
+          <span className="health-label">Unissued credit</span>
+          <span className="health-value">{portfolio.unissued} day{portfolio.unissued === 1 ? "" : "s"}</span>
+          <span className="health-note">Paid days still waiting for a token</span>
+        </div>
+        <div className="health-item">
+          <span className="health-label">Asset</span>
+          <span className="health-value">{assetLabel}</span>
+          <span className="health-note">Testnet only</span>
+        </div>
+      </section>
 
       <section className="panel table-panel">
         <div className="panel-head">
