@@ -5,6 +5,7 @@ import type { HealthSnapshot, PublicHealthSnapshot } from "./api";
 import { checkDbWritable } from "./db";
 import { getEnv } from "./env";
 import { parseDecimalToRaw7 } from "./format";
+import { getWatcherLastRun } from "./watcher";
 
 const OPERATOR_MIN_XLM = 50_000_000n; // 5 XLM
 const OPERATOR_DEMO_MIN_XLM = 10_000_000n; // 1 XLM
@@ -166,6 +167,7 @@ async function buildHealthSnapshot(): Promise<HealthSnapshot> {
   return {
     ok: contract.matchesAsset && contract.paused !== true && db.ok && errors.length === 0,
     hostedDemo: env.hostedDemo,
+    watcher: getWatcherLastRun(),
     contract,
     asset: {
       code: deployment.asset.code,

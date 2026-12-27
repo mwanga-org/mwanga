@@ -1,7 +1,8 @@
 import { getEnv } from "./env";
-import { getDeviceByLeaseId, listLeaseRows, setKvValue } from "./db";
+import { getDeviceByLeaseId, getKvValue, listLeaseRows, setKvValue } from "./db";
 import { issueLeaseToken, readLeaseWithRetry } from "./operator";
 import { createLeaseClient } from "@mwanga/sdk";
+import type { WatcherLastRunDto } from "./api";
 
 const DEFAULT_INTERVAL_MS = 30_000;
 const DEFAULT_CONCURRENCY = 4;
@@ -106,6 +107,26 @@ async function runPool<T>(
     },
   );
   await Promise.all(workers);
+}
+
+export function getWatcherLastRun(): WatcherLastRunDto | null {
+  try {
+    const raw = getKvValue(LAST_RUN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WatcherLastRunDto>;
+    if (typeof parsed.at !== "number" || typeof parsed.checked !== "number") {
+      return null;
+    }
+    return {
+      at: parsed.at,
+      checked: parsed.checked,
+      maxLeaseId: typeof parsed.maxLeaseId === "number" ? parsed.maxLeaseId : null,
+      errors: typeof parsed.errors === "number" ? parsed.errors : 0,
+      lastError: typeof parsed.lastError === "string" ? parsed.lastError : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function runWatcherTick(): Promise<void> {

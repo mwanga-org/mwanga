@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   listLeaseRows: vi.fn(),
   getDeviceByLeaseId: vi.fn(),
   setKvValue: vi.fn(),
+  getKvValue: vi.fn(() => null),
   readLeaseWithRetry: vi.fn(),
   issueLeaseToken: vi.fn(),
   createLeaseClient: vi.fn(() => ({})),
@@ -13,6 +14,7 @@ vi.mock("../db", () => ({
   listLeaseRows: mocks.listLeaseRows,
   getDeviceByLeaseId: mocks.getDeviceByLeaseId,
   setKvValue: mocks.setKvValue,
+  getKvValue: mocks.getKvValue,
 }));
 vi.mock("../operator", () => ({
   readLeaseWithRetry: mocks.readLeaseWithRetry,

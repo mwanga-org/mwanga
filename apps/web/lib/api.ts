@@ -114,9 +114,18 @@ export interface IssueResponseDto {
   txHash: string;
 }
 
+export interface WatcherLastRunDto {
+  at: number;
+  checked: number;
+  maxLeaseId: number | null;
+  errors: number;
+  lastError: string | null;
+}
+
 export interface HealthSnapshot {
   ok: boolean;
   hostedDemo: boolean;
+  watcher: WatcherLastRunDto | null;
   contract: {
     id: string;
     owner: string | null;
