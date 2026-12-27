@@ -189,6 +189,13 @@ export function listLeaseRows(limit = 50): LeaseRow[] {
     .all(capped) as unknown as LeaseRow[];
 }
 
+export function listAllLeaseRows(limit = 500): LeaseRow[] {
+  const capped = Math.min(Math.max(1, Math.floor(limit)), 1000);
+  return getDb()
+    .prepare("SELECT * FROM leases ORDER BY id DESC LIMIT ?")
+    .all(capped) as unknown as LeaseRow[];
+}
+
 export function insertLeaseWithDevice(
   lease: {
     id: number;

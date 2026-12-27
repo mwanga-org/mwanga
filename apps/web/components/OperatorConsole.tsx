@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type {
   CreateLeaseResponseDto,
   IssueResponseDto,
   LeaseListItemDto,
+  LeaseListResponseDto,
+  PortfolioDto,
 } from "@/lib/api";
 import {
   describeError,
@@ -20,6 +22,17 @@ import { CreateLeaseForm } from "./CreateLeaseForm";
 import { TokenCard, type TokenCardData } from "./TokenCard";
 import { OperatorLedgerSkeleton } from "./Skeletons";
 
+const EMPTY_PORTFOLIO: PortfolioDto = {
+  totalLeases: 0,
+  active: 0,
+  owned: 0,
+  cancelled: 0,
+  paidDays: 0,
+  totalDays: 0,
+  unissuedCredit: 0,
+  unavailable: 0,
+};
+
 export function OperatorConsole({
   demoCustomer,
   assetLabel,
@@ -28,10 +41,13 @@ export function OperatorConsole({
   assetLabel: string;
 }) {
   const [leases, setLeases] = useState<LeaseListItemDto[]>(() =>
-    peekPreloadedJson<{ leases: LeaseListItemDto[] }>("/api/leases")?.leases ?? [],
+    peekPreloadedJson<LeaseListResponseDto>("/api/leases")?.leases ?? [],
+  );
+  const [portfolio, setPortfolio] = useState<PortfolioDto>(() =>
+    peekPreloadedJson<LeaseListResponseDto>("/api/leases")?.portfolio ?? EMPTY_PORTFOLIO,
   );
   const [loading, setLoading] = useState(
-    () => peekPreloadedJson<{ leases: LeaseListItemDto[] }>("/api/leases") === null,
+    () => peekPreloadedJson<LeaseListResponseDto>("/api/leases") === null,
   );
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -42,8 +58,9 @@ export function OperatorConsole({
 
   const refresh = useCallback(async () => {
     try {
-      const data = await getJson<{ leases: LeaseListItemDto[] }>("/api/leases");
+      const data = await getJson<LeaseListResponseDto>("/api/leases");
       setLeases(data.leases);
+      setPortfolio(data.portfolio);
       setError("");
     } catch (err) {
       setError(describeError(err));
@@ -109,26 +126,6 @@ export function OperatorConsole({
     void refresh();
   }
 
-  const portfolio = useMemo(() => {
-    let active = 0;
-    let owned = 0;
-    let cancelled = 0;
-    let paidDays = 0;
-    let totalDays = 0;
-    let unissued = 0;
-    for (const item of leases) {
-      const lease = item.lease;
-      if (!lease) continue;
-      if (lease.status === "active") active += 1;
-      else if (lease.status === "owned") owned += 1;
-      else cancelled += 1;
-      paidDays += lease.paidDays;
-      totalDays += lease.totalDays;
-      unissued += item.credit;
-    }
-    return { total: leases.length, active, owned, cancelled, paidDays, totalDays, unissued };
-  }, [leases]);
-
   return (
     <div className="stack-lg">
       <div className="page-head">
@@ -184,8 +181,12 @@ export function OperatorConsole({
       <section className="health" aria-label="Operator portfolio">
         <div className="health-item">
           <span className="health-label">Leases</span>
-          <span className="health-value">{portfolio.total}</span>
-          <span className="health-note">In this ledger</span>
+          <span className="health-value">{portfolio.totalLeases}</span>
+          <span className="health-note">
+            {portfolio.unavailable > 0
+              ? `${portfolio.unavailable} chain read failed`
+              : "Across the whole lease table"}
+          </span>
         </div>
         <div className="health-item">
           <span className="health-label">Active</span>
@@ -199,7 +200,7 @@ export function OperatorConsole({
         </div>
         <div className="health-item">
           <span className="health-label">Unissued credit</span>
-          <span className="health-value">{portfolio.unissued} day{portfolio.unissued === 1 ? "" : "s"}</span>
+          <span className="health-value">{portfolio.unissuedCredit} day{portfolio.unissuedCredit === 1 ? "" : "s"}</span>
           <span className="health-note">Paid days still waiting for a token</span>
         </div>
         <div className="health-item">

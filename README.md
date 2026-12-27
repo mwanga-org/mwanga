@@ -204,10 +204,10 @@ Stretch status:
 |---|---|
 | S1 Counter-sync token (999) | Not built |
 | S2 Payment watcher | Built: polls leases every 30 s and issues tokens for paid credit |
-| S3 Operator portfolio view | Started: portfolio summary in the operator console |
+| S3 Operator portfolio view | Built: aggregates all leases, paid days and unissued credit in the operator console |
 | S4 Hardware adapter notes | Started: design notes and SDK interface only; no hardware tested |
 
-S2 is built and verified on testnet. S3 and S4 are started only (local UI summary and design notes); S1 (counter sync 999) is not built.
+S2 is built and verified on testnet. S3 is built (server-side portfolio aggregate over the whole lease table). S4 is design notes only; S1 (counter sync 999) is not built.
 
 ## Security
 

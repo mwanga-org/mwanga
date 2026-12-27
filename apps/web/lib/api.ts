@@ -81,6 +81,22 @@ export interface LeaseListItemDto {
   chainError?: string;
 }
 
+export interface PortfolioDto {
+  totalLeases: number;
+  active: number;
+  owned: number;
+  cancelled: number;
+  paidDays: number;
+  totalDays: number;
+  unissuedCredit: number;
+  unavailable: number;
+}
+
+export interface LeaseListResponseDto {
+  leases: LeaseListItemDto[];
+  portfolio: PortfolioDto;
+}
+
 export interface CreateLeaseResponseDto {
   leaseId: number;
   deviceId: string;
