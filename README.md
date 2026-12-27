@@ -167,7 +167,7 @@ What Mwanga adds on top, and what a judge can verify from this repository:
 - **An official-decoder simulator** that rejects replayed tokens (`value = -2`) and keeps accepted tokens in SQLite.
 - **Operator console** (create lease, view credit, issue days or 998 ownership token) and a **customer pay page** that signs `pay` in the browser.
 - **One-command local setup** (`npm run demo`) and a **hosted one-button demo** with no wallet and transaction links.
-- **Honest limits** written down: no mainnet, no hardware, no watcher, no refunds, no audit claim.
+- **Honest limits** written down: no mainnet, no hardware, no refunds, no audit claim. (Payment watcher is now built.)
 
 OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](docs/security.md).
 
@@ -176,7 +176,7 @@ OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](doc
 - **Testnet only.** No mainnet, no real funds, no audit, no production or bank-grade claim. Testnet USDC has no value.
 - **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. No real hardware, firmware or keypad was tested.
 - **Test keys in the demo.** The demo operator and demo customer keys are testnet keys on the server. Device keys are test keys in the server SQLite file. A live service would need a KMS or HSM and per-operator key custody.
-- **Contract trust boundary.** The contract enforces payment destination, payer identity, credit bounds, status, token order and ownership. It cannot verify token digits; the device does. The operator is trusted to issue and deliver tokens after payment. There is no payment watcher, so a payment made outside the pay page does not automatically issue a token.
+- **Contract trust boundary.** The contract enforces payment destination, payer identity, credit bounds, status, token order and ownership. It cannot verify token digits; the device does. The operator is trusted to issue and deliver tokens after payment. A payment watcher now polls leases and issues tokens for paid credit, including payments made outside the pay page.
 - **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; any refund or dispute is an off-chain business matter and is not implemented here. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk.
 - **Wallets.** Browser wallet-signed `pay` was tested with the Albedo web wallet via Stellar Wallets Kit. The kit is initialised with `defaultModules()`, which includes Freighter (Varial), xBull, Lobstr, Albedo and Hana, so Freighter is wired in the code but was not empirically tested with an installed extension. The hosted demo needs no wallet.
 - **Hosted demo.** One run at a time, 30 s cooldown, 20 runs per day, low-funds guard. The hosted app uses a single Node process and persistent SQLite on a mounted disk; do not use a serverless or ephemeral filesystem. Hosted uptime is not guaranteed. Each run spends 7.00 testnet USDC from the demo customer; run `npm run fund` to recycle it back to 50.00.
@@ -203,7 +203,7 @@ All stretch features are **not built**:
 | Stretch | Status |
 |---|---|
 | S1 Counter-sync token (999) | Not built |
-| S2 Payment watcher | Not built |
+| S2 Payment watcher | Built: polls leases every 30 s and issues tokens for paid credit |
 | S3 Operator portfolio view | Not built |
 | S4 Hardware adapter notes | Not built |
 

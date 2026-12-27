@@ -25,7 +25,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 
 - **Token digits.** The contract cannot check OpenPAYGO token digits because the device key is not on-chain. The contract checks credit, status, parity and count order. The device checks the digits. The demo proves the token format with `openpayg-token-node@1.0.0` and its official `Meter` decoder; see `docs/interop.md`.
 - **Device keys.** The operator holds the device keys, as in normal PAYGo. On the hosted demo they are test keys in the server's SQLite file. A live deployment would need a KMS or HSM with per-operator access. No security claim is made about key storage in this demo.
-- **Token delivery.** The contract does not force an operator to issue a token after a payment. The customer can see paid days on-chain, and the operator's business depends on delivering tokens. In the web app, the pay page issues the token automatically after payment confirms. There is no payment watcher in the MVP, so a payment sent directly from a wallet CLI does not automatically trigger a token issue.
+- **Token delivery.** The contract does not force an operator to issue a token after a payment. The customer can see paid days on-chain, and the operator's business depends on delivering tokens. In the web app, the pay page issues the token automatically after payment confirms. A payment watcher now polls leases and issues tokens for paid credit, including payments sent directly from a wallet.
 - **Receiving address.** `pay` sends USDC to `lease.operator`. If an operator uses a hot key, that is the operator's risk. The demo operator is a testnet key held by the server.
 - **Refunds and disputes.** There is no refund or chargeback path on-chain. Refunds are off-chain business policy and are not implemented.
 - **Hosted demo keys.** `OPERATOR_SECRET` and `DEMO_CUSTOMER_SECRET` are testnet keys stored as host environment variables, with small test balances. The deploy key (`DEPLOY_SECRET`) is not on the host. Demo keys and device keys are test-only.
@@ -89,7 +89,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - The current testnet contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` was redeployed on 2026-12-26 with the index cap (100 entries) and view TTL extensions. The previous contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` is historical. A source change needs a new deploy and fresh evidence to take effect on testnet.
 - Backups are scripted (`npm run backup`) but no scheduler runs on the host. Run it manually or from a host timer.
 - The contract does not verify token digits. The operator is trusted to generate valid tokens and deliver them after payment.
-- No payment watcher. Payments outside the pay page need manual operator token issuance.
+- A payment watcher polls leases every 30 s and issues tokens for paid credit, including payments outside the pay page. Manual issue remains available.
 - No refunds, chargebacks, escrow or dispute process on-chain.
 - The simulator waiting period lives in server memory and resets on restart. Days left count from simulator rebuild time; counts, replay rejection and PAYGo state are rebuilt from accepted tokens.
 - Only the Albedo web wallet path was tested in a browser. Browser extension wallets were not tested.
