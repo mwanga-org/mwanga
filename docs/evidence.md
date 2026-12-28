@@ -1687,3 +1687,51 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Hosted `/status` returned HTTP 200 and showed the Payment watcher panel with `Last run clean` and the banner `All checks pass.`
 - Hosted `/api/health` returned HTTP 200: `ok: true`, `lowFunds: false`, `errors: []`; `watcherHealth`: `{ "ok": true, "state": "ok", "message": null }` (new `{ ok, state, message }` shape, no `ageSeconds` or `staleAfterSeconds`); watcher `at` `1798437952` (06:05:52 UTC), `checked: 12`, `maxLeaseId: 18`, `errors: 0`, `lastError: null`.
 - `npm run doctor -- --remote https://mwanga.up.railway.app` exited 0: `12 pass, 1 warn, 0 fail`. Remote `/api/health` passed (HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true); remote payment watcher passed (last run 32 s ago; checked 12; max lease id 18; errors 0). The single warn is the local watcher ledger check (no local web process). Testnet only; testnet USDC has no value.
+
+## 2026-12-28 — Mobile phone walkthrough and hosted demo run #14 (lease #19)
+
+- The user reported completing the walkthrough on an iPhone 17: the `/status` watcher check, the `/customer` lookup, the `/demo` run, and paying for a lease with a connected wallet. They also reported completing testnet account creation and a USDC `Change trust` operation in Stellar Laboratory. The wallet name, lease id and transaction hash for the wallet payment were not captured.
+- Hosted demo **run #14** (lease **#19**) details were read from the hosted APIs (`/api/demo/state`, `/api/leases/19`, `/api/leases/19/sim`) on 2026-12-28. Run #14 started at 06:47:33 UTC and finished at 06:48:17 UTC (43.6 s), status `ok`. The user reported running it on an iPhone 17; the run data below comes from the hosted APIs, not from an agent phone browser session.
+- Lease #19: testnet USDC at `0.50` per day, 14 days (7.00 total); customer is the demo customer `GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS`; device serial `MWANGA-DEMO-1798440453895-7DF3AC`; status `owned`, paid 14 / 14, token days 14, last token count 5, token seq 3.
+- Testnet transactions:
+  - [create_lease](https://stellar.expert/explorer/testnet/tx/1816a84889c0f03b7f69702f9d6dea9596e35f059588f32915e28cd6c868c78c) — lease #19, 14 days
+  - [pay 7 days](https://stellar.expert/explorer/testnet/tx/519d536335b78087f2e006514d05411538ecc5442d2fde4830e5e137ebc48d92) — 7 days
+  - [issue days token](https://stellar.expert/explorer/testnet/tx/ead1c5c21021d472a8dc9a198d9cc78d0668063c8f01569c57c7bd411f4a5875) — token `615124380`, value 7, count 2, seq 1
+  - [pay 7 more days](https://stellar.expert/explorer/testnet/tx/d8e38dff6e0d072ef4d9c473a143bcee3c6648c23131952ea297d9e64a332205) — 7 days
+  - [issue second days token](https://stellar.expert/explorer/testnet/tx/a3a49dcacf9c7bfb3a5cb9c318be7d4be388668639bb28039bd5b2c58967b73e) — token `155371380`, value 7, count 4, seq 2
+  - [issue ownership token (998)](https://stellar.expert/explorer/testnet/tx/c58a93122201adca566be555f63d1948ff4c576c9909503a9a88d3b3345917cd) — token `485008371`, value 998, count 5, seq 3
+- Simulator for lease #19: entered tokens `615124380`, `155371380`, `485008371`; `PAYGo disabled`; days left 14; last count 5; accepted tokens 3. Links: [lease API](https://mwanga.up.railway.app/api/leases/19), [simulator state](https://mwanga.up.railway.app/api/leases/19/sim), [simulator page](https://mwanga.up.railway.app/simulator/19).
+- Hosted health at 06:51:22 UTC: watcher `ok`, 13 leases checked, max lease id 19, errors 0; `lowFunds: false`; `errors: []`.
+- What this proves: the hosted one-button demo (server-held testnet keys, no wallet) completed all nine steps for lease #19 on testnet. It does not prove wallet payment (no details captured), real hardware or mainnet. Testnet only; testnet USDC has no value.
+
+## 2026-12-28 — Local operator lease #21 wallet payments (testnet)
+
+- Local dev server (`http://127.0.0.1:3000`, not the hosted deploy): the user entered the operator API key on `/operator` and created lease **#21**. The transaction and token details below were checked on testnet Horizon and the local API at about 07:13:45 UTC; the user supplied the first payment link and two token values, and the third payment/token was found on Horizon and the local API.
+- Lease #21: testnet USDC at `0.10` per day, 30 days (3.00 total); customer `GBI2CXZXLWEGOG563THECFKNUV2QO5F4ADBFJSX6IQTG2WM4NOGGR4YL` (user wallet address); device serial `MWANGA-TEST-001`; status `active`, paid 17 / 30 days, token days 17, token seq 3, last token count 6. Local API: `/api/leases/21`.
+- Testnet transactions (all successful, one contract operation each):
+  - [create_lease](https://stellar.expert/explorer/testnet/tx/7982ace555c79ca703d0854b43fdb5971a4bf4472e370cd417302e81cde67f42) — lease #21, 30 days, at 07:02:51 UTC
+  - [pay 3 days](https://stellar.expert/explorer/testnet/tx/5a6d51e0f37da2ac28a586dda172f34565f86d83014d7d408c20576cbbcf9b38) — 0.30 testnet USDC from customer to operator, at 07:09:06 UTC
+  - [issue days token](https://stellar.expert/explorer/testnet/tx/a874a0c898f39d2b8543cb427981f86ed6de9edf7143088303b807bb333da876) — token `812978369`, 3 days, count 2, seq 1, at 07:09:16 UTC
+  - [pay 7 days](https://stellar.expert/explorer/testnet/tx/1ccf15ae00844de96299b8402c38bab828f3c3232262754d94d8979019c40782) — 0.70 testnet USDC from customer to operator, at 07:11:01 UTC
+  - [issue second days token](https://stellar.expert/explorer/testnet/tx/de917dd36818465be7950d62fb63ef639bae5bd40cd846593c747d03febdea50) — token `047553373`, 7 days, count 4, seq 2, at 07:11:11 UTC
+  - [pay 7 more days](https://stellar.expert/explorer/testnet/tx/9576c43c39c6a59615917f601bbe5d0a8b6e6c045125503445986e1bbc69bc7f) — 0.70 testnet USDC from customer to operator, at 07:12:16 UTC
+  - [issue third days token](https://stellar.expert/explorer/testnet/tx/fa15cd398b2e38abba556f5cae8b19228b9d3657df8e044127917fe75d13c0bb) — token `143105373`, 7 days, count 6, seq 3, at 07:12:26 UTC
+- Tokens from `/api/leases/21`: `812978369` (seq 1, count 2, value 3), `047553373` (seq 2, count 4, value 7), `143105373` (seq 3, count 6, value 7).
+- Simulator for lease #21: `/api/leases/21/sim` at about 07:13:45 UTC showed `paygEnabled: true`, `daysLeft: 0`, `lastCount: 0`, `enteredTokens: []`; no tokens had been entered yet.
+- What this proves: the local operator server issued OpenPAYGO days tokens after three wallet payments from the customer address on testnet (17 of 30 days paid; 1.70 testnet USDC total). It does not prove simulator token entry, full lease payment or ownership (998 token not issued), real hardware, hosted behavior or mainnet. Testnet only; testnet USDC has no value.
+
+## 2026-12-28 — Local operator lease #21: full payment, ownership token and PAYGo disabled (testnet)
+
+- This continues the lease #21 entry above. The user reported paying in full and disabling PAYGo. Testnet Horizon and the local API (`/api/leases/21`, `/api/leases/21/sim`) were checked at about 07:21 UTC.
+- Lease #21 final state from `/api/leases/21`: status `owned`, paid 30 / 30 days, token days 30, token seq 7, last token count 13, credit 0; customer `GBI2CXZXLWEGOG563THECFKNUV2QO5F4ADBFJSX6IQTG2WM4NOGGR4YL`; device serial `MWANGA-TEST-001`.
+- Additional testnet transactions (all successful, one contract operation each):
+  - [pay 7 days](https://stellar.expert/explorer/testnet/tx/93e8ff18138fd153ee7c47bdfd4651d052ae579fec2df4fbc0558558b3441564) — 0.70 testnet USDC from customer to operator, at 07:13:51 UTC
+  - [issue fourth days token](https://stellar.expert/explorer/testnet/tx/9df30a9af88686c220400502073d5bd67565e1d864db5876bd6ab0c6306a4b3a) — token `003439373`, 7 days, count 8, seq 4, at 07:14:01 UTC
+  - [pay 3 days](https://stellar.expert/explorer/testnet/tx/58648be5fa3fa3385bdc6e8c1f16a114b25a2813088375640a95cbfd3b73c30e) — 0.30 testnet USDC from customer to operator, at 07:14:51 UTC
+  - [issue fifth days token](https://stellar.expert/explorer/testnet/tx/95e1bf1ab376dfcf8cd4691017c3c08dcb7582141771c906fc79dad6daa13f61) — token `312105369`, 3 days, count 10, seq 5, at 07:15:31 UTC
+  - [pay 3 more days](https://stellar.expert/explorer/testnet/tx/8068d60438488b60596588a2357ba9ded6a2e61bb310cc2ad9f5cc61de07bfa6) — 0.30 testnet USDC from customer to operator, at 07:20:16 UTC
+  - [issue sixth days token](https://stellar.expert/explorer/testnet/tx/82e4ac0abfc13800e5ddb0dd877ee3730043150e6ef2bd6a6abc4f634c725c92) — token `336566369`, 3 days, count 12, seq 6, at 07:20:21 UTC
+  - [issue ownership token (998)](https://stellar.expert/explorer/testnet/tx/35bd5cdf61102613099b4deb9968f5ba177559bff6cd98afeeaea5440886b815) — token `860528364`, value 998, count 13, seq 7, at 07:20:26 UTC
+- All tokens from `/api/leases/21`: `812978369` (seq 1, count 2, value 3), `047553373` (seq 2, count 4, value 7), `143105373` (seq 3, count 6, value 7), `003439373` (seq 4, count 8, value 7), `312105369` (seq 5, count 10, value 3), `336566369` (seq 6, count 12, value 3), `860528364` (seq 7, count 13, value 998, ownership).
+- Simulator for lease #21 from `/api/leases/21/sim` (telemetry snapshot 2026-12-28 07:20:37 UTC): `paygEnabled: false`, `lastCount: 13`, `daysLeft: 0`, `usedCounts: [-3..13]`, `enteredTokens: ["860528364"]`. Only the ownership token was entered in the simulator; the six days tokens were not entered, so the simulator shows 0 days left after PAYGo is disabled.
+- What this proves: the local operator server and wallet completed all 30 days of lease #21 on testnet (3.00 testnet USDC in six payments), the contract issued six OpenPAYGO days tokens and the 998 ownership token, and the official decoder simulator accepted the 998 token and disabled PAYGo. It does not prove entry of the six days tokens in the simulator (days left is 0), real hardware, hosted behavior or mainnet. Testnet only; testnet USDC has no value.
