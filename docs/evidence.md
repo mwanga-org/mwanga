@@ -1680,3 +1680,10 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
 - Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
 - Remote payment watcher: PASS — last run 32s ago; checked 12; max lease id 18; errors 0
+
+## 2026-12-28 06:06 UTC — Hosted deploy of simplified watcher health (deployment 9daee4cc)
+
+- Railway project `mwanga-s4`, service `web`, production. Deployment `9daee4cc-1e74-4db0-889c-f63531e005ca` runs commit `b943a3e` and reached `SUCCESS` at 06:06 UTC.
+- Hosted `/status` returned HTTP 200 and showed the Payment watcher panel with `Last run clean` and the banner `All checks pass.`
+- Hosted `/api/health` returned HTTP 200: `ok: true`, `lowFunds: false`, `errors: []`; `watcherHealth`: `{ "ok": true, "state": "ok", "message": null }` (new `{ ok, state, message }` shape, no `ageSeconds` or `staleAfterSeconds`); watcher `at` `1798437952` (06:05:52 UTC), `checked: 12`, `maxLeaseId: 18`, `errors: 0`, `lastError: null`.
+- `npm run doctor -- --remote https://mwanga.up.railway.app` exited 0: `12 pass, 1 warn, 0 fail`. Remote `/api/health` passed (HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true); remote payment watcher passed (last run 32 s ago; checked 12; max lease id 18; errors 0). The single warn is the local watcher ledger check (no local web process). Testnet only; testnet USDC has no value.
