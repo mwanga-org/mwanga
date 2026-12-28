@@ -198,7 +198,7 @@ OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](doc
 - **Protocol limits.** Fixed asset set in the contract at deploy (testnet USDC). Payments are 1, 3 or 7 days (contract accepts 1..=7). Demo lease is 14 days at 0.50 USDC/day. No mobile money, cards, banks, KYC, credit, loans, multi-asset leases, swaps, bridging or privacy.
 - **Unsupported verification; CI observed.** `stellar contract verify` is not supported by pinned Stellar CLI `30.0.1`; no source/WASM verification claim is made. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; one Node.js 20 deprecation annotation for `actions/checkout@v4`). `node:sqlite` is experimental and prints a warning.
 - **Market context.** The product serves time-based PAYGo devices that use OpenPAYGO Token. The MVP demo device is a solar home system.
-- **Submission items.** The 90-second demo video script is in [`docs/video-script.md`](docs/video-script.md) and the DoraHacks BUIDL copy is in [`docs/dorahacks-submission.md`](docs/dorahacks-submission.md). Record the video, add its link and the team details to the copy, then submit the BUIDL.
+- **Submission items.** The 90-second demo video script is in [`docs/video-script.md`](docs/video-script.md) and the DoraHacks BUIDL copy is in [`docs/dorahacks-submission.md`](docs/dorahacks-submission.md). Add the video link to the copy, then submit the BUIDL.
 
 ## What is mocked (the device)
 
