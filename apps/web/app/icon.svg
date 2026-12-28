@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Mwanga logo">
+  <defs>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="0.55" stop-color="#ffd451"/>
+      <stop offset="1" stop-color="#f2b705"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="126" height="126" rx="29" fill="#17150f" stroke="#ffd451" stroke-opacity="0.35" stroke-width="2"/>
+  <g fill="none" stroke="url(#sun)" stroke-width="7" stroke-linecap="round">
+    <path d="M64 9v9M64 110v9M9 64h9M110 64h9"/>
+    <path d="M25.1 25.1l6.4 6.4M96.5 96.5l6.4 6.4M102.9 25.1l-6.4 6.4M31.5 96.5l-6.4 6.4"/>
+  </g>
+  <circle cx="64" cy="64" r="33" fill="url(#sun)"/>
+  <path d="M47 81V49l17 18 17-18v32" fill="none" stroke="#17150f" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

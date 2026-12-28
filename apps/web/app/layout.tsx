@@ -30,14 +30,24 @@ export const metadata: Metadata = {
 
 const themeScript = `(function(){try{var k="mwanga-theme";var s=localStorage.getItem(k);var t=s==="dark"||s==="light"?s:(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="light";}})();`;
 
-function BrandMark() {
+function BrandMark({ size = 30 }: { size?: number }) {
+  const gradientId = `mwanga-sun-${size}`;
   return (
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-      <circle cx="13" cy="13" r="5.5" fill="#ffd34e" stroke="currentColor" strokeWidth="1.8" />
-      <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-        <path d="M13 1.5v4M13 20.5v4M1.5 13h4M20.5 13h4" />
-        <path d="M4.9 4.9l2.8 2.8M18.3 18.3l2.8 2.8M21.1 4.9l-2.8 2.8M7.7 18.3l-2.8 2.8" />
+    <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffe27a" />
+          <stop offset="0.55" stopColor="#ffd451" />
+          <stop offset="1" stopColor="#f2b705" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width="126" height="126" rx="29" fill="#17150f" stroke="#ffd451" strokeOpacity="0.35" strokeWidth="2" />
+      <g fill="none" stroke={`url(#${gradientId})`} strokeWidth="7" strokeLinecap="round">
+        <path d="M64 9v9M64 110v9M9 64h9M110 64h9" />
+        <path d="M25.1 25.1l6.4 6.4M96.5 96.5l6.4 6.4M102.9 25.1l-6.4 6.4M31.5 96.5l-6.4 6.4" />
       </g>
+      <circle cx="64" cy="64" r="33" fill={`url(#${gradientId})`} />
+      <path d="M47 81V49l17 18 17-18v32" fill="none" stroke="#17150f" strokeWidth="8.5" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -94,7 +104,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="site-footer">
           <div className="wrap footer-inner">
             <div className="footer-brand">
-              <strong>Mwanga</strong>
+              <strong className="footer-name">
+                <BrandMark size={22} />
+                <span>Mwanga</span>
+              </strong>
               <span>PAYGo lease software for light and energy devices. Testnet only.</span>
             </div>
             <div className="footer-meta">

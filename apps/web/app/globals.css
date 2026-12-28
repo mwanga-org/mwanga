@@ -379,6 +379,17 @@ a {
   letter-spacing: -0.03em;
 }
 
+.footer-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-name svg {
+  display: block;
+  flex: none;
+}
+
 .footer-meta {
   display: flex;
   flex-wrap: wrap;

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="apps/web/public/logo.png" width="112" height="112" alt="Mwanga logo" />
+</p>
+
 # Mwanga
 
 Mwanga ("light" in Swahili) is PAYGo lease software on Stellar for energy devices: solar home systems, solar water pumps, fridges, cold rooms, clean cookstoves, power banks, swap batteries and portable power stations. The demo device is a solar home system; the code is the same for any OpenPAYGO device on time-based credit.
