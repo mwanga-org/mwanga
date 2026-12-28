@@ -36,5 +36,8 @@ Runs in the Next.js server via instrumentation. Every 30 s (`WATCHER_INTERVAL_MS
 known leases with bounded concurrency (`WATCHER_CONCURRENCY`, default 4) and issues tokens
 for paid credit. Issued tokens log `payment-watcher:` lines with lease id, seq and count.
 The last run is stored in `kv` under `watcher_last_run` (time, checked, errors). The watcher
-is unhealthy when `errors > 0` or the last run is older than 3 intervals (at least 90 s);
-`npm run doctor -- --remote <url>` fails in that case.
+is unhealthy when `errors > 0` or the last run is older than 3 intervals (at least 90 s).
+During the first 3 intervals (at least 90 s) after the server starts, a stale or missing
+ledger reports `watcherHealth.state: "starting"` and does not fail `/api/health`; recorded
+errors always fail. `npm run doctor -- --remote <url>` fails on watcher errors or a
+stale/missing ledger.

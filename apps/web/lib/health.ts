@@ -165,10 +165,8 @@ async function buildHealthSnapshot(): Promise<HealthSnapshot> {
   if (!db.ok) errors.push("database not writable");
 
   const watcher = getWatcherLastRun();
-  const watcherHealth = evaluateWatcherHealth(watcher, Math.floor(Date.now() / 1000), {
-    enabled: Boolean(env.operatorSecret),
-  });
-  if (!watcherHealth.ok && watcherHealth.message) errors.push(watcherHealth.message);
+  const watcherHealth = env.operatorSecret ? evaluateWatcherHealth(watcher) : null;
+  if (watcherHealth?.message) errors.push(watcherHealth.message);
 
   return {
     ok: contract.matchesAsset && contract.paused !== true && db.ok && errors.length === 0,

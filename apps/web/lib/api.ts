@@ -122,19 +122,11 @@ export interface WatcherLastRunDto {
   lastError: string | null;
 }
 
-export type WatcherHealthState =
-  | "ok"
-  | "errors"
-  | "stale"
-  | "missing"
-  | "starting"
-  | "disabled";
+export type WatcherHealthState = "ok" | "errors" | "stale" | "starting";
 
 export interface WatcherHealthDto {
   ok: boolean;
   state: WatcherHealthState;
-  ageSeconds: number | null;
-  staleAfterSeconds: number;
   message: string | null;
 }
 
@@ -142,7 +134,7 @@ export interface HealthSnapshot {
   ok: boolean;
   hostedDemo: boolean;
   watcher: WatcherLastRunDto | null;
-  watcherHealth: WatcherHealthDto;
+  watcherHealth: WatcherHealthDto | null;
   contract: {
     id: string;
     owner: string | null;
@@ -182,7 +174,7 @@ export interface PublicHealthSnapshot {
   ok: boolean;
   hostedDemo: boolean;
   watcher: WatcherLastRunDto | null;
-  watcherHealth: WatcherHealthDto;
+  watcherHealth: WatcherHealthDto | null;
   contract: {
     paused: boolean | null;
     matchesAsset: boolean;

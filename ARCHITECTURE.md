@@ -898,7 +898,7 @@ GitHub Actions:
 6. DB writable; at least one device row (from `seed`) with a valid 32-hex key; report "device key present (not shown)". Never print the key.
 7. Payment watcher ledger exists, is valid JSON with `at` and `checked`, and is newer than 3 watcher intervals (default 90 s). Fail if the ledger records errors (`errors > 0`); warn locally if missing, malformed or stale.
 8. Token self-test: generate a days token and an ownership token with a throwaway in-memory key and decode both with the official Meter (days accepted, 998 disables PAYGo).
-9. `--remote <url>`: GET `<url>/api/health`, require HTTP 200 and `ok: true`, and fail if the returned watcher ledger is missing, malformed, stale, or records any errors (`errors > 0`). The hosted `/api/health` includes `watcherHealth` and returns HTTP 503 / `ok: false` on watcher errors or a stale/missing ledger; `/status` shows a red alert.
+9. `--remote <url>`: GET `<url>/api/health`, require HTTP 200 and `ok: true`, and fail if the returned watcher ledger is missing, malformed, stale, or records any errors (`errors > 0`). The hosted `/api/health` includes `watcherHealth` and returns HTTP 503 / `ok: false` on watcher errors or a stale/missing ledger (after a startup grace period of 3 intervals, at least 90 s; recorded errors always fail); `/status` shows a red alert.
 
 Output: a table with pass/fail per check. Exit 1 on any failure.
 

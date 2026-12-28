@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   listLeaseRows: vi.fn(),
@@ -179,58 +179,83 @@ describe("payment watcher", () => {
 });
 
 describe("watcher health check", () => {
+  const realNow = Math.floor(Date.now() / 1000);
   const base = {
-    at: 1_700_000_000,
+    at: realNow,
     checked: 10,
     maxLeaseId: 16,
     errors: 0,
     lastError: null,
   };
+  const staleAfter = watcherStaleAfterSeconds();
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("passes for a fresh clean ledger", () => {
-    expect(evaluateWatcherHealth(base, base.at + 30)).toMatchObject({
+    expect(evaluateWatcherHealth(base, base.at + 30)).toEqual({
       ok: true,
       state: "ok",
       message: null,
     });
   });
 
-  it("fails loudly when the last run recorded errors", () => {
-    const result = evaluateWatcherHealth(
-      { ...base, errors: 2, lastError: "rpc unavailable" },
-      base.at + 10,
-    );
-    expect(result.ok).toBe(false);
-    expect(result.state).toBe("errors");
-    expect(result.message).toContain("2 errors");
-    expect(result.message).toContain("rpc unavailable");
+  it("fails on recorded errors, including during startup grace", () => {
+    for (const now of [realNow, realNow + staleAfter + 100]) {
+      const result = evaluateWatcherHealth(
+        { ...base, errors: 2, lastError: "rpc unavailable" },
+        now,
+      );
+      expect(result.ok).toBe(false);
+      expect(result.state).toBe("errors");
+      expect(result.message).toBe("payment watcher had 2 errors: rpc unavailable");
+    }
   });
 
-  it("fails loudly when the ledger stops updating", () => {
-    const staleAfter = watcherStaleAfterSeconds();
+  it("fails when the ledger stops updating after startup grace", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(realNow * 1000);
     expect(evaluateWatcherHealth(base, base.at + staleAfter).ok).toBe(true);
-    const result = evaluateWatcherHealth(base, base.at + staleAfter + 1);
+    const now = realNow + staleAfter + 1;
+    vi.setSystemTime(now * 1000);
+    const result = evaluateWatcherHealth(base, now);
     expect(result.ok).toBe(false);
     expect(result.state).toBe("stale");
     expect(result.message).toContain("stopped updating");
   });
 
-  it("allows a missing ledger during startup grace only", () => {
-    const now = 1_700_000_000;
-    expect(evaluateWatcherHealth(null, now, { startedAt: now - 10 })).toMatchObject({
+  it("treats a missing ledger as starting during grace, then stale", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(realNow * 1000);
+    expect(evaluateWatcherHealth(null, realNow)).toEqual({
       ok: true,
       state: "starting",
+      message: null,
     });
-    const late = evaluateWatcherHealth(null, now, {
-      startedAt: now - watcherStaleAfterSeconds() - 1,
+    const now = realNow + staleAfter + 1;
+    vi.setSystemTime(now * 1000);
+    expect(evaluateWatcherHealth(null, now)).toEqual({
+      ok: false,
+      state: "stale",
+      message: "payment watcher has no valid run record",
     });
-    expect(late.ok).toBe(false);
-    expect(late.state).toBe("missing");
   });
 
-  it("reports disabled when the watcher has no operator key", () => {
-    const result = evaluateWatcherHealth(null, 1_700_000_000, { enabled: false });
-    expect(result.ok).toBe(true);
-    expect(result.state).toBe("disabled");
+  it("allows a stale existing ledger during startup grace only", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(realNow * 1000);
+    const staleLedger = { ...base, at: realNow - 500 };
+    expect(evaluateWatcherHealth(staleLedger, realNow)).toEqual({
+      ok: true,
+      state: "starting",
+      message: null,
+    });
+    const now = realNow + staleAfter + 1;
+    vi.setSystemTime(now * 1000);
+    const late = evaluateWatcherHealth(staleLedger, now);
+    expect(late.ok).toBe(false);
+    expect(late.state).toBe("stale");
+    expect(late.message).toContain("stopped updating");
   });
 });

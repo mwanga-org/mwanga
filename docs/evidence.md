@@ -1655,3 +1655,28 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Browser console had no errors.
 - Links: simulator https://mwanga.up.railway.app/simulator/13 ; simulator state https://mwanga.up.railway.app/api/leases/13/sim ; lease https://mwanga.up.railway.app/api/leases/13 ; earlier lease #13 token transactions: [days token](https://stellar.expert/explorer/testnet/tx/e48bbc0292c293c97f8e4670522b34b2fbb7a85b65e7b6fe4a7485b254066aa5) and [ownership token](https://stellar.expert/explorer/testnet/tx/db9f15b1a820ea19779503799b044000109d3e373aa373485970eab13c11470a).
 - What this proves: the hosted simulator, running the official OpenPAYGO decoder, accepts the two tokens that the hosted watcher issued automatically after a direct CLI payment on lease #13. The days token adds 1.00 day and puts the token count at 2; the 998 ownership token moves the count to 3, disables PAYGo and marks the device owned. Limits: simulator device only; no real hardware was tested; testnet only; testnet USDC has no value.
+
+## 2026-12-27 18:18 UTC — Watcher health review checks (local, not deployed)
+
+- Simplified watcher health to 4 states (`ok`, `errors`, `stale`, `starting`); `watcherHealth` is `null` when no operator key is set; the DTO is `{ ok, state, message }`. A stale or missing ledger reports `starting`/`ok: true` during the startup grace window (3 intervals, at least 90 s); recorded errors always fail.
+- `npx vitest run apps/web/lib/__tests__/watcher.test.ts apps/web/lib/__tests__/health.test.ts`: 20/20 passed (14 watcher, 6 health snapshot). Covers a fresh ledger, recorded errors (also during startup grace), the stale boundary and +1 s, a missing ledger before/after grace, a stale existing ledger before/after grace, no operator key, and `snapshot.ok` false on watcher failure.
+- `npm run typecheck` and `npm run build -w web` passed.
+- Local production server check (`next start` on `127.0.0.1`, temp `DATA_DIR`, local SQLite, real testnet RPC reads): `/api/health` returned HTTP 200 first. A local lease row (id 999999) and device row were added (no chain tx); after the next watcher tick the ledger recorded 1 error (`get_lease failed with LeaseNotFound`) and `/api/health` returned HTTP 503 with `ok: false`, `watcherHealth: { ok: false, state: "errors", message: "payment watcher had 1 error: get_lease failed with LeaseNotFound" }`, and `/status` returned HTTP 200 with the watcher error and without `All checks pass.` Temp data was deleted. No hosted deploy or chain transaction.
+
+
+## 2026-12-28 06:06:24 UTC — Step 5: doctor health check
+
+- Result: 12 pass, 1 warn, 0 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 50.00 USDC; operator 0.00 USDC
+- Operator XLM: PASS — 9995.6075266 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5402239 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: WARN — stale: last run 49033s ago (> 90s); checked 2; errors 0
+- Device row (seed): PASS — 2 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+- Remote payment watcher: PASS — last run 32s ago; checked 12; max lease id 18; errors 0

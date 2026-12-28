@@ -1,31 +1,23 @@
+import type { WatcherHealthState } from "@/lib/api";
 import { getHealthSnapshot, toPublicHealth } from "@/lib/health";
 import { HealthCards } from "@/components/HealthCards";
 import { formatUtcTime } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+const WATCHER_BADGES: Record<WatcherHealthState | "off", { className: string; label: string }> = {
+  off: { className: "status", label: "Watcher off" },
+  ok: { className: "status status-active", label: "Last run clean" },
+  starting: { className: "status", label: "Starting" },
+  errors: { className: "status status-warn", label: "Errors" },
+  stale: { className: "status status-warn", label: "Stale" },
+};
+
 export default async function StatusPage() {
   const health = toPublicHealth(await getHealthSnapshot({ fresh: true }));
   const watcherHealth = health.watcherHealth;
-  const watcherTone = watcherHealth.ok
-    ? watcherHealth.state === "ok"
-      ? "status status-active"
-      : "status"
-    : "status status-warn";
-  const watcherLabel = !watcherHealth.ok
-    ? watcherHealth.state === "errors" && health.watcher
-      ? `${health.watcher.errors} error${health.watcher.errors === 1 ? "" : "s"}`
-      : watcherHealth.state === "stale"
-        ? "Stopped updating"
-        : watcherHealth.state === "missing"
-          ? "No runs yet"
-          : "Watcher problem"
-    : watcherHealth.state === "disabled"
-      ? "Watcher off"
-      : watcherHealth.state === "starting"
-        ? "Starting"
-        : "Last run clean";
-  const watcherMessage = watcherHealth.message;
+  const badge = WATCHER_BADGES[watcherHealth ? watcherHealth.state : "off"];
+  const watcherMessage = watcherHealth?.message;
 
   return (
     <div className="stack-lg">
@@ -41,7 +33,7 @@ export default async function StatusPage() {
       <section className="panel" aria-label="Payment watcher">
         <div className="panel-head">
           <h2 className="panel-title">Payment watcher</h2>
-          <span className={watcherTone}>{watcherLabel}</span>
+          <span className={badge.className}>{badge.label}</span>
         </div>
         {watcherMessage && health.errors[0] !== watcherMessage ? (
           <div className="banner banner-error" role="alert">
@@ -74,11 +66,11 @@ export default async function StatusPage() {
           </>
         ) : (
           <p className="muted small">
-            {watcherHealth.state === "disabled"
+            {watcherHealth === null
               ? "The payment watcher is off because the operator key is not configured."
-              : watcherHealth.state === "starting"
-                ? "The payment watcher has not run yet."
-                : "The payment watcher has not run."}
+              : watcherHealth.state === "stale"
+                ? "The payment watcher has no valid run record."
+                : "The payment watcher has not run yet."}
           </p>
         )}
         <p className="muted small">
