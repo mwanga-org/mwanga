@@ -1,9 +1,7 @@
 # Mwanga — Product Requirements Document (PRD)
 
-**Status:** Draft v1.0 — December 21, 2026
-**Event:** Stellar Hacks: Full Orbit (2026 Year in Review Hackathon)
-**Submission deadline:** December 29, 2026, 20:00 UTC
-**Team:** Solo builder or small team. Docs are written for one builder plus coding agents.
+**Status:** Product requirements v1.1 — December 29, 2026
+**Team:** Mwanga contributors
 
 ---
 
@@ -58,30 +56,16 @@ What Mwanga does:
 | Stellar testnet USDC (SEP-41) | A real 7-decimal stablecoin rail. Customers already hold it in Stellar wallets. |
 | Stellar Wallets Kit | A customer can pay from common Stellar wallets (Varial/Freighter, xBull, Lobstr, Albedo, Hana). |
 | Stellar finality and low fees | A payment and a token issue confirm in seconds. No bank, no card network, no mobile-money API. |
-| One Node host + SQLite | The operator server and the hosted demo run as one process, so judges can click one button. |
+| One Node host + SQLite | The operator server and the hosted demo run as one process, so a visitor can click one button. |
 
-### 2.3 Why this idea and not the others (scan context)
+### 2.3 Positioning and prior art
 
-We scanned all 648 submissions in the hackathon data by keyword and read the strongest matches.
+Mwanga does not claim to be the first PAYGo work on Stellar. Earlier public work includes:
 
-| Candidate idea | Why it was dropped |
-|---|---|
-| Tap — one contract, many "W" deposit addresses | Taken and far ahead: **Cubby** (73 commits, mainnet USDC, tested), plus builds 8 and 48, **MuxPay**, **MuxPort**, **BellGate**, **MuxSweep**, **Docus**, **MuxFlow**. |
-| PQ Safe — post-quantum smart account | Taken: **Cubby**, **Detent**, **ClearMux**, **QuantumVault**, **Strongroom**, **Lifeboat**, **STEQ**, **Qrypton** and more. |
-| Agent / x402 / MPP payments | Saturated: 211 keyword hits. |
-| Escrow and payment links | Crowded: ~126–134 escrow entries, ~70 invoice/link entries. |
-| ROSCA / savings circles | Crowded: 30 entries. |
-| Subscriptions | Taken: **Standing**, **Sidereal**. |
-| Prize savings / no-loss lottery | Taken: **Aqua**, **LuckyPool**, **Lotty**, **TrustQuest**. |
-| School fees | External **StellarEduPay** exists; thin lane; low price point. |
-| Invoice financing / factoring | 0 entries, but strong external incumbents (**InvoFi**, **LiquiFact**, **TrusTrove**, **Kora**, **ClearLedger**, **Fist**). |
-| Autopilot — set-and-forget DCA, limit sell and stop-loss | Documented fallback. Thin lane, good score, but lower originality than this pick. |
-| Passport 402 — cross-chain x402 settlement | Documented alternative. Strong idea, but the day-1/day-2 LayerZero gate is a high risk for 8 days. |
-| **Mwanga — PAYGo leases for light and energy devices with OpenPAYGO tokens** | **0 of 648 entries are PAYGo leases.** Two prior Stellar PAYGo items exist and we cite them: FRED Energy's 2022 demo (USDC to PAYGO tokens on Stellar) and an arkreen 2026 blog post. They are a demo and a post, not a lease product. Mwanga adds a full lease ledger, direct USDC payment, real OpenPAYGO token issuance, a simulator with the official decoder, an operator console and a hosted demo. One engine serves a mixed fleet: solar home systems, water pumps, fridges, cookstoves, power banks and power stations. |
-
-Prior art, disclosed:
 - FRED Energy, "Demonstrating USDC to PAYGO token generation using the Stellar network" (2022): https://fredenergy.org/news/demonstrating-usdc-to-paygo-token-generation-using-the-stellar-network
 - arkreen, "The next generation of PAYGo: connecting onchain capital with community energy" (2026): https://www.arkreen.com/blog/the-next-generation-of-paygo-connecting-onchain-capital-with-community-energy
+
+These works show value moving on Stellar and turning into OpenPAYGO tokens. Mwanga adds a lease ledger on-chain, direct customer-to-operator USDC payment, an operator console, a customer pay page, an official-decoder simulator and a hosted one-button demo. One engine serves a mixed fleet: solar home systems, water pumps, fridges, cookstoves, power banks and power stations.
 
 ---
 
@@ -99,7 +83,6 @@ Prior art, disclosed:
 - Operator: "When a lease is fully paid, issue the ownership token and never think about that device again."
 - Customer: "Pay for 7 days and get the unlock code now."
 - Customer or family member: "Pay from my own wallet with no account and no app store."
-- Judge: "Click one button and see payment → token → device unlocked, with real transactions."
 
 ### 3.3 Not for (yet)
 
@@ -111,7 +94,7 @@ Prior art, disclosed:
 
 ## 4. Product scope
 
-### 4.1 MVP — must ship (the judged product)
+### 4.1 MVP — must ship
 
 | # | Feature | Notes |
 |---|---|---|
@@ -134,9 +117,9 @@ Prior art, disclosed:
 | S1 | **Counter-sync token (999)** | Operator can issue the OpenPAYGO counter-sync token (value 999) when a device missed tokens. Contract: new `TokenKind::Sync`, odd count, no day credit. |
 | S2 | **Payment watcher** | A small worker watches `payment_recorded` events and issues the token for payments made outside the pay page (for example from a wallet CLI). |
 | S3 | **Operator portfolio view** | Collection rate, overdue days, active vs owned leases, tokens issued per day. |
-| S4 | **Hardware adapter notes** | A short guide and test vectors for firmware teams. No hardware in the hackathon. |
+| S4 | **Hardware adapter notes** | A short guide and test vectors for firmware teams. No physical hardware scope. |
 
-**Rule:** do not start S1–S4 until every MVP acceptance criterion passes, `e2e` passes twice, and the hosted demo works.
+**Scope rule:** stretch items do not block MVP acceptance.
 
 ### 4.3 Non-goals (do not build)
 
@@ -181,7 +164,7 @@ Prior art, disclosed:
 3. The contract requires `paid_days == total_days`, an odd count and the count jump rule. It sets status to Owned, stores the token and emits `token_issued` and `lease_owned`.
 4. The simulator enters the token: value 998, `paygEnabled = false`, "PAYGo disabled: device is owned." No more payments or tokens are accepted for that lease.
 
-### 5.5 Judge runs the hosted demo
+### 5.5 Visitor runs the hosted demo
 
 1. Open `/demo`, click **Run full demo**.
 2. The server creates a fresh 14-day lease and a fresh demo device. It runs: pay 7 (customer key) → issue token → simulator enter → pay 7 → issue token → simulator enter → issue ownership token (998) → simulator enter.
@@ -232,7 +215,7 @@ Prior art, disclosed:
 |---|---|
 | Network | Stellar testnet only. |
 | Asset (primary) | Testnet USDC: code `USDC`, issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`, SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`, 7 decimals. |
-| Asset (fallback) | Team test dollar `TMUSDC` if testnet USDC cannot be sourced repeatably by spike S3. Clearly labelled in the UI and README. The asset is fixed in the contract at deploy. |
+| Asset (fallback) | Team test dollar `TMUSDC` (not used). Clearly labelled in the UI and README. The asset is fixed in the contract at deploy. |
 | Demo lease | 14 days × 0.50 USDC/day (5,000,000 raw) = 7.00 USDC (70,000,000 raw) |
 | Payment sizes | 1, 3 or 7 days (contract accepts 1..=7) |
 | Price per day | 1 raw .. 10,000 USDC (100,000,000,000 raw) |
@@ -247,37 +230,11 @@ Prior art, disclosed:
 | Demo customer float | target 50 USDC; warn below 14; one run needs 7.00. `fund` recycles USDC from operator to customer. |
 | Operator fees | ≥ 5 XLM on the operator account. |
 | Hosted demo limits | one run at a time; 30 s cooldown; `DEMO_DAILY_RUNS=20` |
-| Versions | Rust `soroban-sdk` 30.0.0; Stellar CLI 30.0.1; `@stellar/stellar-sdk` 17.4.0; Node 22.18+ (pin the exact version; test Node 24 in S1); `openpayg-token-node` 1.0.0 |
+| Versions | Rust `soroban-sdk` 30.0.0; Stellar CLI 30.0.1; `@stellar/stellar-sdk` 17.4.0; Node 22.22.1; `openpayg-token-node` 1.0.0 |
 
 ---
 
-## 8. Score target and score moves
-
-Scoring: Working product 30, Innovation 25, Market fit 25, Code quality 20. Ties go to higher Working product. Only work done in the submission period counts. Claims judges cannot confirm count as not done.
-
-| Criterion | Target | How Mwanga earns it |
-|---|---|---|
-| Working product (30) | 27 | Small contract (4 write functions), real USDC payments on testnet, real OpenPAYGO tokens, official-decoder simulator, hosted one-button demo, one-command local demo, `doctor`, `e2e` twice. |
-| Innovation (25) | 24 | 0 of 648 entries are PAYGo leases. Real standard tokens + on-chain lease/counter ledger + direct USDC to the operator. Honest cap: OpenPAYGO is not ours; two prior Stellar PAYGo demos exist (FRED Energy 2022, arkreen 2026). |
-| Market fit (25) | 23 | Large PAYGo market: 5.11M PAYGo solar kits in 2025, ~149M people served (GOGLA). The same OpenPAYGO token standard is used in pumps, cookstoves, fridges, batteries and power stations, so one engine serves a mixed fleet. Operators need open, cheaper collection software. Diaspora and USD earners fit USDC. Honest cap: MVP is testnet + simulated device; the customer needs USDC; the demo device is a solar home system. |
-| Code quality (20) | 19 | Rust tests for every rule, auth path, count rule and invariant. TS wrapper tested against the 80 official vectors. Golden fixtures. CI. Typed SDK. Security note. |
-| **Total** | **~93** | Floor if the MVP works: ~87. |
-
-### 8.1 Score moves built into the plan
-
-| Move | Where in the docs |
-|---|---|
-| Day-1 interop + transfer spike (2 h each) | PRD §11, ARCHITECTURE §14, AGENTS §5 |
-| Real standard: official library + 80 vectors + Python cross-check | F3, F4, R9, ARCHITECTURE §5, docs/interop.md |
-| No float, no escrow, no bridge: pay goes customer → operator | F2, R7, ARCHITECTURE §4, §9 |
-| Hosted one-button demo; one-command local demo; `doctor`; `e2e` | F8, F9, R13–R16 |
-| Official-decoder simulator with replay and waiting period | F5, R10, ARCHITECTURE §5.5 |
-| Counter parity and count jump enforced on-chain | F4, R3, R4, ARCHITECTURE §4.6 |
-| Prior art disclosed; claim only what is new | PRD §2.3, §8.2, README |
-| Market numbers with sources; honest caps | PRD §2.1, §8 |
-| Golden vectors, verified contract, CI and security note | F10, F11, ARCHITECTURE §12, §13 |
-
-### 8.2 Claims we must NOT make
+## 8. Claims and limits
 
 - Do not say "trustless". Say: "payments go directly from the customer to the operator; the contract holds no funds."
 - Do not say "audited", "mainnet ready", "production", "non-custodial" or "bank-grade".
@@ -292,9 +249,9 @@ Scoring: Working product 30, Innovation 25, Market fit 25, Code quality 20. Ties
 
 ---
 
-## 9. Success metrics (for the demo)
+## 9. Success metrics
 
-- A judge clicks one button on the hosted page and sees a full 14-day lease in under ~60 seconds: 6 testnet transactions, 3 tokens, the simulator ends "PAYGo disabled", and Stellar Expert links work.
+- A visitor clicks one button on the hosted page and sees a full 14-day lease in under ~60 seconds: 6 testnet transactions, 3 tokens, the simulator ends "PAYGo disabled", and Stellar Expert links work.
 - A new wallet can open a pay page, pay 7 days, receive a 9-digit token, and enter it in the simulator in under 3 minutes.
 - A token generated by our service decodes in the official library (and in a Python reference check). A token from the official vectors decodes in our simulator.
 - Replay, wrong count, overpay, non-operator and non-customer checks all fail correctly in tests and in `e2e`.
@@ -307,48 +264,19 @@ Scoring: Working product 30, Innovation 25, Market fit 25, Code quality 20. Ties
 
 | Risk | Level | Mitigation |
 |---|---|---|
-| Token library bug or Node incompatibility (needs Node 22.18+) | Medium | Spike S1 (2 h): run its 80 vectors + scenario on the pinned Node. Fallback: OpenPAYGO-python or OpenPAYGO-js as the reference. If tokens still do not interoperate, stop and ask. Never ship made-up tokens. |
-| Testnet USDC is hard to source repeatably | Medium | Spike S3: record a recipe (faucet, DEX swap, or top-up). Fallback: clearly-labelled team test dollar `TMUSDC`. The asset is fixed at deploy; the UI label comes from deployments. |
-| Customer auth for a USDC transfer from a contract is harder than expected | Medium | Spike S2: prove `pay` on testnet with the real SAC early. The SDK simulates, assembles auth entries for the customer, and the wallet signs. |
-| Counter or parity mismatch between contract and library | Medium | Contract rule mirrors the current library behaviour (days even, ownership odd, +1/+2). Golden fixtures cover start 0 and start 1. Spike S1 confirms. Change constants, tests and docs together if needed. |
-| Scope creep into hardware, watcher, counter sync | High | Stretch gate: only after all MVP criteria, `e2e` twice and the hosted demo. |
-| Time (8 days) | High | Contract + token service on days 1–3. No polish before working. |
-| Judges cannot run it | Medium | Hosted one-button demo + one-command local demo + `doctor`. No wallet needed for the hosted demo. |
+| Token library bug or Node incompatibility (needs Node 22.18+) | Medium | Run the official 80 vectors and scenario on the pinned Node. Fallback: OpenPAYGO-python or OpenPAYGO-js as the reference. Never ship made-up tokens. |
+| Testnet USDC is hard to source repeatably | Medium | Record a recipe (faucet, DEX swap, or top-up). Fallback: clearly-labelled team test dollar `TMUSDC`. The asset is fixed at deploy; the UI label comes from deployments. |
+| Customer auth for a USDC transfer from a contract is harder than expected | Medium | The SDK simulates, assembles auth entries for the customer, and the wallet signs. Prove `pay` on testnet with the real SAC. |
+| Counter or parity mismatch between contract and library | Medium | Contract rule mirrors the current library behaviour (days even, ownership odd, +1/+2). Golden fixtures cover start 0 and start 1. The interop check confirms this. Change constants, tests and docs together if needed. |
+| Scope creep into hardware, watcher, counter sync | High | Keep stretch work separate until MVP checks, `e2e` twice and the hosted demo pass. |
+| Users cannot run it | Medium | Hosted one-button demo + one-command local demo + `doctor`. No wallet needed for the hosted demo. |
 | Hosted demo funds run out | Low | `DEMO_DAILY_RUNS=20`. `fund` recycles USDC from the operator to the demo customer. `doctor` warns below 14. The button shows "demo paused: low test funds". |
 | Device key leak from the demo server | Low | Test keys only. The key is never returned by an API or logged. README says production needs a KMS or HSM. Fresh key per demo lease. |
 | Confusing the demo with real collections | Medium | Testnet banner on every screen. Simulator labelled. README "what is real" section. Prior art and limits stated. |
 
 ---
 
-## 11. Timeline (Dec 21–29, 2026)
-
-| Day | Date | Work | Exit check |
-|---|---|---|---|
-| 1 | Dec 21 | Spikes S1–S3 (2 h each max) and S4 (1 h): library on Node + 80 vectors + 998; real `pay` with the USDC SAC on testnet; asset recipe; hosting check. Scaffold repo; deploy the contract. | Token + tx hash in `docs/spikes.md`; asset decision recorded. If S1 or S2 fails, stop and ask. |
-| 2 | Dec 22 | Finish the contract (all functions, events, errors); unit tests; deploy + seed; scripted pay + issue on testnet. | `cargo test` green; one scripted pay + issue + simulator accept on testnet. |
-| 3 | Dec 23 | SDK: contract clients, token service wrapper, simulator wrapper, pure policy; `verify-tokens`; golden fixtures; vitest. | `npm run verify-tokens` passes; SDK tests green. |
-| 4 | Dec 24 | Web: landing, operator console, pay page, issue API, simulator page, `/demo` button; deploy the host. | Full flow in a browser on testnet; hosted demo works with no wallet. |
-| 5 | Dec 25 | Scripts: `fund`, `seed`, `doctor`, `e2e`, `demo`, reset drill; CI; `stellar contract verify` if supported. | Fresh clone → `npm run demo` works; `doctor` passes. |
-| 6 | Dec 26 | `e2e` twice; `docs/evidence.md`; `docs/interop.md`; README + security note; hosted smoke test in a clean browser. | Submission checklist complete. |
-| 7 | Dec 27 | Two rehearsals; 90-second video; stretch only if green (S1 counter sync first, then S2 watcher). | Video done; stretch marked built or not built. |
-| 8 | Dec 28–29 | Buffer; final rehearsal; submit early (deadline 20:00 UTC Dec 29). | Submitted. |
-
----
-
-## 12. Submission checklist
-
-- [ ] Public repo with full source and an MIT license. Keep the OpenPAYGO library's Apache-2.0 notice; our code is MIT.
-- [ ] README: what, who, how to run, env names (no secrets), one command, hosted link, contract ID, asset, 5+ tx links + token digits, interop note, prior art, honest limits.
-- [ ] Contract deployed on testnet and verified with `stellar contract verify` if supported.
-- [ ] `npm run verify-tokens` passes; `npm run doctor` passes; `e2e` passes twice.
-- [ ] 90-second video: hosted button flow, simulator decoding + replay rejection, pay page with a wallet, ownership 998.
-- [ ] Stretch features marked "built" only with testnet proof; otherwise "not built".
-- [ ] No secrets, no private keys, no `.env`, no device keys in the repo.
-- [ ] Submitted on DoraHacks before December 29, 2026, 20:00 UTC.
-
----
-
-## 13. Glossary
+## 11. Glossary
 
 - **PAYGo (pay-as-you-go):** the customer pays for a device (solar home system, water pump, fridge, cookstove, power bank, battery) in small steps (days or weeks) and gets an unlock code for each step.
 - **OpenPAYGO Token:** an open standard for 9-digit unlock codes. A code carries an activation value, a token count and a check code. A device with the same key and starting code can decode it.

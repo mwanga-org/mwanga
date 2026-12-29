@@ -59,7 +59,7 @@ npm ci
 npm run demo
 ```
 
-`npm run demo` is the judges' one command. It builds if needed, starts the production Next.js app on `http://127.0.0.1:3000`, prints the URL and stops on Ctrl+C. Set `PORT` to use another port; the printed URL uses `127.0.0.1`.
+`npm run demo` is the one-command local start. It builds if needed, starts the production Next.js app on `http://127.0.0.1:3000`, prints the URL and stops on Ctrl+C. Set `PORT` to use another port; the printed URL uses `127.0.0.1`.
 
 A fresh copy with no `.env`, `.next` or `data` builds and starts this way. It serves read-only pages and `/api/health` reports that server keys are not configured. One-click demo runs need the testnet server keys; the hosted demo has them. To run server-signed operations locally, copy `.env.example` to `.env` and set the testnet keys. Never commit `.env`.
 
@@ -179,7 +179,7 @@ Mwanga does not claim to be the first PAYGo work on Stellar. Earlier public work
 
 What is the same as prior art: both FRED Energy and arkreen move value on Stellar and turn it into OpenPAYGO tokens. Mwanga does not claim novelty in that idea.
 
-What Mwanga adds on top, and what a judge can verify from this repository:
+What Mwanga adds on top, and what you can verify from this repository:
 
 - A **shared on-chain lease ledger**: lease id, customer, operator, price per day, total days, paid days, token days, last token count, token records, status. Credit, status, parity and count order are enforced by the contract, not by a server.
 - **Direct customer-to-operator USDC transfer inside `pay`**: the contract holds no funds and has no deposit, withdraw or fee function.
@@ -204,7 +204,7 @@ OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](doc
 - **Protocol limits.** Fixed asset set in the contract at deploy (testnet USDC). Payments are 1, 3 or 7 days (contract accepts 1..=7). Demo lease is 14 days at 0.50 USDC/day. No mobile money, cards, banks, KYC, credit, loans, multi-asset leases, swaps, bridging or privacy.
 - **Unsupported verification; CI observed.** `stellar contract verify` is not supported by pinned Stellar CLI `30.0.1`; no source/WASM verification claim is made. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; one Node.js 20 deprecation annotation for `actions/checkout@v4`). `node:sqlite` is experimental and prints a warning.
 - **Market context.** The product serves time-based PAYGo devices that use OpenPAYGO Token. The MVP demo device is a solar home system.
-- **Submission items.** The demo video is at https://www.youtube.com/watch?v=zdkcD9p6m5I (82 s; script and shot notes in [`docs/video-script.md`](docs/video-script.md)) and the DoraHacks BUIDL copy is in [`docs/dorahacks-submission.md`](docs/dorahacks-submission.md). Submit the BUIDL before the deadline.
+- **Demo video:** https://www.youtube.com/watch?v=zdkcD9p6m5I (82 s; hosted `/demo` run #9, lease #10. It does not show replay rejection or a separate ownership token step.)
 
 ## What is mocked (the device)
 
@@ -238,7 +238,7 @@ The trust model, threat notes, key handling, contract guarantees and known limit
 - [`docs/evidence.md`](docs/evidence.md) — testnet transaction hashes, links, token digits, simulator results, negative checks, hosted smoke test and checks.
 - [`docs/interop.md`](docs/interop.md) — OpenPAYGO library versions, Node version, 80-vector result, lifecycle scenario, parity findings and Python cross-check.
 - [`docs/security.md`](docs/security.md) — security and trust model.
-- [`docs/spikes.md`](docs/spikes.md) — S1–S4 spike results, gates and limits.
+- [`docs/spikes.md`](docs/spikes.md) — S1–S4 validation results and limits.
 - [`docs/hardware-adapter.md`](docs/hardware-adapter.md) — hardware path, official C device test, first hardware test plan and untested list.
 - [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md) — off-chain refund and dispute process (manual, operator-led).
 - [`docs/future-work.md`](docs/future-work.md) — design starts and blockers for follow-up work.

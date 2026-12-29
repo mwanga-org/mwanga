@@ -639,7 +639,7 @@ Lease #17: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pa
   - `npm run doctor -- --remote https://web-production-3ea42785.up.railway.app`: `11 pass, 0 warn, 0 fail`.
 - Docs and license updates: `docs/interop.md` now records the project wrapper verification (80/80 vectors encode/decode, lifecycle scenario, golden fixtures, 20 SDK tests + 1 skipped live test, 25 contract tests). `docs/security.md` now records the trust model, threat notes, key handling, controls and limits. README now has the required sections: What, Who, How it works, How to run, Evidence, Interop, Prior art, Testnet limits, What is mocked (the device), Device keys, Stretch status, Security, Docs and License, with 6 lease #1 tx links, hosted run #2 tx links and token digits. `LICENSE` is now MIT (Copyright 2026 Mwanga contributors); root `package.json` declares `MIT`; the vendored OpenPAYGO corpus keeps its Apache-2.0 notice at `packages/sdk/src/vectors/NOTICE`. `docs/spikes.md` records the Step 6 gate as PASS.
 - Checks rerun after docs edits: `npm run verify-tokens` PASS (80/80 vectors encode and decode; lifecycle scenario and golden fixtures pass); `npm test` PASS (20 SDK tests passed, 1 live test skipped, 25 contract tests passed).
-- Not done in Step 6: the 90-second video (Step 7) and the DoraHacks submission (Step 8) remain pending. No contract redeploy. Testnet only; testnet USDC has no value.
+- Remaining release items at this check: the public demo video and release packaging. No contract redeploy. Testnet only; testnet USDC has no value.
 - Leak scan after Step 6 edits: PASS — 123 repository files scanned, 5 device keys and 2 .env secret values checked, 0 hits; no Stellar secret-seed pattern found.
 
 

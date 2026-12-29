@@ -1,7 +1,7 @@
 # Future Work — Design Starts
 
 These items are started as notes or small local code only. None changes the contract, the
-token rules, the asset or the mainnet scope. Items with a blocker need a human decision first.
+token rules, the asset or the mainnet scope. Items with a blocker need a maintainer decision first.
 
 ## Counter-sync token (999)
 
@@ -12,7 +12,7 @@ the device count. To add it in Mwanga:
 
 - Add a `Sync` token kind with value `999`, odd count, Set Time mode, operator-only.
 - Add a contract check and a `TokenKind::Sync` variant. This changes the contract interface
-  and token rule, so it needs a human decision, a new deploy and fresh testnet evidence.
+  and token rule, so it needs a maintainer decision, a new deploy and fresh testnet evidence.
 - Add SDK generation through `openpayg-token-node` constants, not a hardcoded number.
 - Add tests for parity, count jump and the device Meter accepting the token.
 
@@ -25,7 +25,7 @@ Status: design only. Blocked on a service choice and cost.
 Many customers have no data or a feature phone. Options: an SMS gateway, a USSD flow, or a
 printed code from the operator. The server already returns the 9-digit token and count. A
 delivery layer needs a provider, an API key, a cost cap and consent. Do not add a provider
-without approval.
+without maintainer approval.
 
 ## Refunds and disputes
 

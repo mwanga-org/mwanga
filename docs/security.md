@@ -51,7 +51,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 | Simulator lockout spam | The simulator entry route checks the request origin and applies a per-IP rate limit (60 per minute). |
 | Phishing on `/pay/[id]` | The pay page shows the exact operator address, amount, lease id and device hash prefix. The wallet shows the receiver. Customers should check the receiver. |
 | Secret leak in git | `.env` and `data/` are gitignored; `deployments/testnet.json` has public addresses only; CI uses no secrets. |
-| Secret or device key in docs/logs | Checked by a scan for `.env` secret values and device keys before submission; no device keys or secret values are present in the repository docs. |
+| Secret or device key in docs/logs | Checked by a scan for `.env` secret values and device keys before release; no device keys or secret values are present in the repository docs. |
 
 ## 4. Key and secret handling
 
