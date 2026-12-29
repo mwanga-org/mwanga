@@ -293,7 +293,7 @@ Any address can create a lease and become the operator of that lease. The operat
 Why these rules (confirmed from the `openpayg-token-node` 1.0.0 source in spike S1):
 - `getNextCount(count, mode)` gives an **even** new count for Add Time and an **odd** new count for Set Time. For Add Time: odd count → `count + 1`, even count → `count + 2`. For Set Time: even count → `count + 1`, odd count → `count + 2`. So a same-type next token jumps by 2, a type switch jumps by 1, and every valid next count is `last + 1` or `last + 2`.
 - The library's own lifecycle scenario generates the disable token with `generateTokenForValue(998, TOKEN_TYPE_SET_TIME)`. The value 998 is the OpenPAYGO `PAYG_DISABLE_VALUE`.
-- The value carried by a days token must be in 1..=995 (OpenPAYGO activation limit). The contract does not allow 0, 996, 997, 998 or 999 as a days token. 998 is allowed only as an Ownership token. (Counter sync 999 is a stretch, ST1.)
+- The value carried by a days token must be in 1..=995 (OpenPAYGO activation limit). The contract does not allow 0, 996, 997, 998 or 999 as a days token. 998 is allowed only as an Ownership token. (Counter sync 999 is not in the MVP, ST1.)
 
 What the contract does **not** verify: the token digits. The contract has no device key and must not have one. The digits are checked by the device (the simulator in the demo) with the official decoder. The contract verifies credit, status, parity and count order. This is stated in the README.
 
@@ -722,7 +722,7 @@ Testnet resets wipe contracts and balances.
 1. `doctor` fails (contract not found / asset balance zero / account missing).
 2. Run `deploy` → `fund` → `seed` → `doctor`.
 3. `e2e` twice; append evidence. Update the hosted deployment's `deployments/testnet.json`, env and redeploy.
-4. Update README addresses and re-record the video if a link died.
+4. Update README addresses and re-record the demo video if a link died.
 
 ---
 
@@ -913,10 +913,10 @@ Output: a table with pass/fail per check. Exit 1 on any failure.
 
 - Verify the contract with `stellar contract verify` if the CLI supports the deployed build. Put the result in the README.
 - `docs/evidence.md`: date, flow, lease id, tx hashes + Stellar Expert links, token strings, counts, simulator results, what each proves. Append from `e2e.ts`, `seed`, `deploy`, and the hosted run.
-- `docs/spikes.md`: S1–S4 results with commands, versions, addresses, go/no-go.
+- `docs/spikes.md`: S1–S4 results with commands, versions, addresses and decisions.
 - `docs/interop.md`: library version, Node version, vector + scenario results, parity findings, Python cross-check.
 - `docs/security.md`: the trust model from §9.
-- README sections: What, Who, How it works, How to run, Evidence (contract ID + tx links + tokens), Interop, Prior art, Testnet limits, What is mocked (the device), Device keys, Stretch status, License (MIT).
+- README sections: What, Who, How it works, How to run, Evidence (contract ID + tx links + tokens), Interop, Prior art, Testnet limits, What is mocked (the device), Device keys, Extra features, License (MIT).
 
 ---
 
@@ -929,7 +929,7 @@ Output: a table with pass/fail per check. Exit 1 on any failure.
 | S1 | Does `openpayg-token-node` 1.0.0 work on our pinned Node, and what are the exact count/parity rules? | In a scratch dir: `npm i openpayg-token-node@1.0.0`; run its tests (80 vectors + scenarios); generate days and 998 tokens with `Server`; decode with `Meter`; record count sequence from start 0. Cross-check 3 tokens with `openpaygo` (Python) if available. | OpenPAYGO-python or OpenPAYGO-js as the token oracle. Do not ship a custom token format. |
 | S2 | Does `pay(customer, lease, days)` work on testnet with the real USDC SAC (nested token auth)? | Deploy the contract; call `pay` from a script with the customer key (simulate, assemble auth, sign, send); check USDC moved customer → operator and contract balance is 0. Record TTL behavior. | Fix auth assembly in the SDK (no contract change). |
 | S3 | How do we get testnet USDC for the demo customer and operator repeatably? | Try the Circle faucet, a DEX swap from Friendbot XLM, or a transfer from a known holder. Record exact steps. | Team test dollar `TMUSDC` via `deploy --test-dollar`: clearly labelled, `isTestDollar: true`; the contract takes the asset at deploy. |
-| S4 | Can the one-button demo run on the host inside the time limit? | Deploy a stub app to the chosen host; measure a 6-tx run; test SQLite writes on the disk. | Local demo + 90 s video; still keep `/demo` locally. |
+| S4 | Can the one-button demo run reliably on the host? | Deploy a stub app to the chosen host; measure a 6-tx run; test SQLite writes on the disk. | Local demo; still keep `/demo` locally. |
 
 S1 and S2 passed on 2026-12-22, and S3 and S4 passed on the same day. The asset decision is testnet USDC; `TMUSDC` was not used. Details are in `docs/spikes.md`.
 
@@ -946,9 +946,9 @@ S1 and S2 passed on 2026-12-22, and S3 and S4 passed on the same day. The asset 
 
 ---
 
-## 15. Stretch designs (not in the MVP)
+## 15. Future designs (not in the MVP)
 
-- **ST1 Counter-sync token (999).** Add `TokenKind::Sync`. Operator only; Active lease; `days == 0`; `count` follows the +1/+2 jump (either parity, as the library's scenario uses Add Time mode); value = 999. No credit change, no status change; stores a record and emits `token_issued`. The service uses `Server.generateTokenForValue(999, ...)`; the simulator shows "counter synced". Build only after MVP checks pass.
+- **ST1 Counter-sync token (999).** Add `TokenKind::Sync`. Operator only; Active lease; `days == 0`; `count` follows the +1/+2 jump (either parity, as the library's scenario uses Add Time mode); value = 999. No credit change, no status change; stores a record and emits `token_issued`. The service uses `Server.generateTokenForValue(999, ...)`; the simulator shows "counter synced". Not part of the current MVP.
 - **ST2 Payment watcher.** A small worker in the app polls `payment_recorded` events (or lease state) for leases with `paid_days > token_days` and issues the token automatically. Handles payments made outside the pay page (for example from a wallet CLI). Note: RPC `queryEvents` is beta; polling `getEvents` from the last seen ledger is the fallback.
 - **ST3 Operator portfolio view.** SQL over leases and tokens: USDC collected per lease, days paid vs total, active vs owned, tokens issued, average days per payment. No due dates (the ledger has no clock).
 - **ST4 Hardware adapter notes.** A short `docs/hardware.md`: OpenPAYGO documentation links, test vectors, what a firmware team must implement (key, starting code, count parity, 998 handling), and what we did not test. No physical hardware is part of this project.

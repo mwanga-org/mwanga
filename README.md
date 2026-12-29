@@ -204,7 +204,7 @@ OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](doc
 - **Protocol limits.** Fixed asset set in the contract at deploy (testnet USDC). Payments are 1, 3 or 7 days (contract accepts 1..=7). Demo lease is 14 days at 0.50 USDC/day. No mobile money, cards, banks, KYC, credit, loans, multi-asset leases, swaps, bridging or privacy.
 - **Unsupported verification; CI observed.** `stellar contract verify` is not supported by pinned Stellar CLI `30.0.1`; no source/WASM verification claim is made. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; one Node.js 20 deprecation annotation for `actions/checkout@v4`). `node:sqlite` is experimental and prints a warning.
 - **Market context.** The product serves time-based PAYGo devices that use OpenPAYGO Token. The MVP demo device is a solar home system.
-- **Demo video:** https://www.youtube.com/watch?v=zdkcD9p6m5I (82 s; hosted `/demo` run #9, lease #10. It does not show replay rejection or a separate ownership token step.)
+- **Demo video:** https://www.youtube.com/watch?v=zdkcD9p6m5I (hosted `/demo` run #9, lease #10. It does not show replay rejection or a separate ownership token step.)
 
 ## What is mocked (the device)
 
@@ -216,11 +216,9 @@ The hosted one-button demo uses server-side testnet keys for the operator and de
 
 Each device has a 16-byte OpenPAYGO key. The starting code is derived from the key with `generateStartingCode(key)` at device creation. The contract stores only `device_hash` (SHA-256 of the device serial). Device keys live off-chain in `devices.device_key_hex` in SQLite and in server memory for the simulator. They are never returned by an API, never put in a page or log, never put on-chain and never committed. The demo creates a fresh test key per device/lease. A live deployment would need a KMS or HSM with per-operator access; the demo makes no security claim about key storage. See [`docs/security.md`](docs/security.md).
 
-## Stretch status
+## Extra features
 
-Stretch status:
-
-| Stretch | Status |
+| Feature | Status |
 |---|---|
 | S1 Counter-sync token (999) | Not built |
 | S2 Payment watcher | Built and live: polls leases every 30 s and issues tokens for paid credit; hosted ledger proof on lease #13; status, health and remote doctor fail on watcher errors or a stale ledger |

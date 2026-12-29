@@ -94,7 +94,7 @@ These works show value moving on Stellar and turning into OpenPAYGO tokens. Mwan
 
 ## 4. Product scope
 
-### 4.1 MVP — must ship
+### 4.1 MVP scope
 
 | # | Feature | Notes |
 |---|---|---|
@@ -110,7 +110,7 @@ These works show value moving on Stellar and turning into OpenPAYGO tokens. Mwan
 | F10 | **Tests** | Rust unit tests for every rule and auth path. TS tests for the token service wrapper (80 official vectors + golden fixtures) and the simulator. `e2e` on testnet. CI. |
 | F11 | **Proof docs** | README, interop note, security note, evidence file with 5+ real flows (tx hashes, token digits, simulator results), honest limits, prior-art note. |
 
-### 4.2 Stretch — only after every MVP item is green
+### 4.2 Future scope (not in the MVP)
 
 | # | Feature | Notes |
 |---|---|---|
@@ -119,7 +119,7 @@ These works show value moving on Stellar and turning into OpenPAYGO tokens. Mwan
 | S3 | **Operator portfolio view** | Collection rate, overdue days, active vs owned leases, tokens issued per day. |
 | S4 | **Hardware adapter notes** | A short guide and test vectors for firmware teams. No physical hardware scope. |
 
-**Scope rule:** stretch items do not block MVP acceptance.
+**Scope rule:** future items are not part of the MVP.
 
 ### 4.3 Non-goals (do not build)
 
@@ -268,7 +268,7 @@ These works show value moving on Stellar and turning into OpenPAYGO tokens. Mwan
 | Testnet USDC is hard to source repeatably | Medium | Record a recipe (faucet, DEX swap, or top-up). Fallback: clearly-labelled team test dollar `TMUSDC`. The asset is fixed at deploy; the UI label comes from deployments. |
 | Customer auth for a USDC transfer from a contract is harder than expected | Medium | The SDK simulates, assembles auth entries for the customer, and the wallet signs. Prove `pay` on testnet with the real SAC. |
 | Counter or parity mismatch between contract and library | Medium | Contract rule mirrors the current library behaviour (days even, ownership odd, +1/+2). Golden fixtures cover start 0 and start 1. The interop check confirms this. Change constants, tests and docs together if needed. |
-| Scope creep into hardware, watcher, counter sync | High | Keep stretch work separate until MVP checks, `e2e` twice and the hosted demo pass. |
+| Scope creep into hardware, watcher, counter sync | High | Keep future work separate from the MVP. |
 | Users cannot run it | Medium | Hosted one-button demo + one-command local demo + `doctor`. No wallet needed for the hosted demo. |
 | Hosted demo funds run out | Low | `DEMO_DAILY_RUNS=20`. `fund` recycles USDC from the operator to the demo customer. `doctor` warns below 14. The button shows "demo paused: low test funds". |
 | Device key leak from the demo server | Low | Test keys only. The key is never returned by an API or logged. README says production needs a KMS or HSM. Fresh key per demo lease. |
