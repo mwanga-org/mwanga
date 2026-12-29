@@ -1796,3 +1796,11 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
 - Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
 - Remote payment watcher: PASS — last run 23s ago; checked 13; max lease id 19; errors 0
+
+## 2026-12-29 06:17 UTC — Hosted deploy 124e6b3a with shared backup module
+
+- Railway project `mwanga-s4`, service `web`: deployment `124e6b3a-9862-470c-9d5d-31bb5c0abf27` created 06:15:47 UTC from working tree at main `e6f51ad`, status `SUCCESS`. It replaces deployment `42b9ca4b`.
+- Code: `scripts/backup-core.ts` holds the shared encryption, snapshot, integrity check and restore logic. `scripts/backup.ts` and `apps/web/lib/backup-scheduler.ts` both use it. The duplicate `apps/web/lib/backup.ts` was deleted. Local typecheck, web build, manual snapshot and restore passed before deploy.
+- Hosted `/api/health` returned HTTP 200 at 06:17 UTC: `ok: true`, `lowFunds: false`, `errors: []`; `backup` `{ at: 1798525015, ok: true, file: "mwanga-2026-12-29T06-16-55-587Z.db.enc", bytes: 172097, error: null }`; `backupHealth` `{ ok: true, state: "ok", message: null, intervalHours: 24 }`; watcher `{ at: 1798525046, checked: 13, maxLeaseId: 19, errors: 0, lastError: null }`; `watcherHealth` `{ ok: true, state: "ok", message: null }`.
+- Hosted `/status` returned HTTP 200.
+- What this proves: the host runs the shared backup module and wrote an encrypted snapshot after the deploy started. It does not prove an off-host copy, KMS/HSM key custody or physical hardware. Testnet only; testnet USDC has no value.
