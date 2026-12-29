@@ -1,10 +1,11 @@
 # Hardware Path and Adapter Notes
 
-Status: no physical device, firmware, keypad or display was tested. The device
-in the product is still a server-side simulator that runs the official
-`openpayg-token-node` `Meter`. This document now includes a test with the
-official OpenPAYGO C device implementation (a desktop keypad simulation, not
-hardware) and the steps for the first real hardware test.
+Status: no physical device, firmware, keypad or display was tested. No date or
+owner is set for the first real hardware test. The device in the product is
+still a server-side simulator that runs the official `openpayg-token-node`
+`Meter`. This document includes a test with the official OpenPAYGO C device
+implementation (a desktop keypad simulation, not hardware) and the steps for
+the first real hardware test.
 
 ## What is tested
 
@@ -96,26 +97,72 @@ value, count, paygEnabled, daysLeft, lastCount }`. The adapter must not call the
 contract or receive the device key from the server. Payment and token issue
 stay on the server and chain. The key never goes on-chain.
 
-## First hardware test plan (not run)
+## First hardware test plan (not run; no date or owner set)
+
+No date or owner is set for this test yet. Run it on the local app, not the
+hosted app: the device key and the lease must be on the same machine. The
+current app cannot import or show a device key, so step 4 is manual.
 
 1. Get one OpenPAYGO-compatible device with a documented key provisioning
    method and a test key. Record model and firmware version.
-2. Create a fresh testnet lease for that device (start count 0, 14 days). Record
-   the lease id and the device hash. Do not publish the key.
-3. Run `npm run fund` if needed. Pay 7 days on `/pay/[leaseId]` or via a
-   wallet. Issue the days token (value 7, count 2).
-4. Enter the token on the physical keypad. Confirm the device accepts it and
-   shows about 7 days.
-5. Pay the remaining 7 days. Issue the token (count 4). Enter it; confirm about
-   14 days. Issue the 998 ownership token (count 5). Enter it; confirm PAYGo is
-   disabled and the device stays on.
-6. Re-enter the first token. Confirm the device rejects it as used and adds no
-   days.
-7. If supported, power-cycle the device and confirm count, days and PAYGo state
-   persist.
-8. Record device model, firmware, date, lease id, tx hashes, token digits and
-   the observed device display/output in `docs/evidence.md`. Do not record the
-   key or serial.
+2. Prepare the local app. Set the testnet keys in `.env`, including
+   `OPERATOR_SECRET`, `DEMO_CUSTOMER_SECRET` and `OPERATOR_API_KEY`. Run
+   `npm ci`, then `npm run fund`, then `npm run doctor`. Start the local app.
+3. Create a fresh testnet lease for a testnet customer: new device serial,
+   `0.50` testnet USDC per day, 14 days, start count 0. The app creates a random
+   device key for the lease. Record the lease id, `device_hash` and
+   `create_lease` tx hash. Do not pay yet.
+4. Match the device key to the lease before any payment. Pick one option:
+   - **Option A:** Read the device key and starting code from the local device
+     row, then set the same key, starting code and start count 0 on the physical
+     device. Run
+     `npm run device-match -- --lease <id> --out /tmp/mwanga-device-<id>.json`.
+     The helper writes the key, starting code and start count to a new mode-600
+     JSON file outside the repo. It prints the file path and starting code, not
+     the key. Provision the device from that file, then delete it.
+   - **Option B:** If the device keeps its own test key, put the 32-hex key in a
+     mode-600 file outside the repo with no extra text, then run
+     `npm run device-match -- --lease <id> --device-key-file /path/to/device-key.txt`.
+     The helper derives the starting code, checks the lease is active with no
+     payment, token or entered-token activity and start count 0, makes an
+     encrypted local backup, and updates the local device row with the
+     encrypted key, matching starting code and start count 0. It does not print
+     the key.
+
+   Confirm the app and device use the same key, starting code and start count.
+   The helper never accepts a key as a command-line argument and refuses files
+   inside the repo. Never put the key in chat, docs, logs or the repository.
+5. Run `npm run fund` if needed. Pay 7 days (`3.50` testnet USDC) on
+   `/pay/[leaseId]` or via a wallet. Confirm the days token has value 7 and
+   count 2. If the payment watcher did not issue it, issue it on `/operator`.
+   Record the payment and issue tx hashes and token digits.
+6. Enter the token on the physical keypad. Confirm the device accepts it and
+   shows about 7 days and count 2. Record the display or output.
+7. Pay the remaining 7 days. Confirm the days token has value 7 and count 4.
+   Enter it; confirm about 14 days and count 4.
+8. Issue the 998 ownership token (count 5) when the lease is `Owned`. Enter it;
+   confirm PAYGo is disabled and the device stays on.
+9. Re-enter the first token. Confirm the device rejects it as used, adds no days
+   and keeps count 5.
+10. If supported, power-cycle the device and confirm count, days and PAYGo state
+    persist. If not supported, write "not tested".
+11. Record device model, firmware, date, lease id, `device_hash`, all six tx
+    hashes, token digits, counts and the observed device display/output in
+    `docs/evidence.md`. Do not record the key or serial. Update the hardware
+    status only after this evidence exists.
+
+### Stop conditions
+
+- Stop before payment if the key, starting code or start count does not match
+  between the app and the device.
+- Stop if a payment does not confirm, or a token value or count is not as
+  expected: days tokens use value 7 and counts 2 then 4; ownership uses value
+  998 and count 5.
+- Stop if the device rejects a valid token, shows the wrong days or count, or
+  adds days on replay. Check the key, starting code and count.
+- Do not send a 999 counter-sync token. Mwanga does not support it.
+- If any step fails or is skipped, record that result and do not claim hardware
+  support.
 
 ## Rules for a real adapter
 

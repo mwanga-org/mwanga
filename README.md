@@ -8,6 +8,8 @@ Mwanga ("light" in Swahili) is PAYGo lease software on Stellar for energy device
 
 **Testnet only — test funds only. Testnet USDC has no value.**
 
+**Hardware status:** No physical device has been tested yet. A first real-device test plan is written, but no date or owner is set yet. For the hackathon, Mwanga uses a device simulator only; the simulator is not hardware.
+
 - Hosted one-button demo (no wallet needed): https://mwanga.up.railway.app/demo
 - Hosted status and health: https://mwanga.up.railway.app/status and https://mwanga.up.railway.app/api/health
 - Customer lease lookup: https://mwanga.up.railway.app/customer
@@ -98,6 +100,7 @@ Other commands:
 | `npm run doctor -- --remote <url>` | Also checks hosted `/api/health` and its watcher ledger (13 checks). Fails if the hosted watcher recorded errors, stopped updating, or has no valid ledger. |
 | `npm run e2e` | Fresh leases and devices on testnet, full pay/issue/simulator flow, replay rejection, negative simulation checks, and appends evidence. |
 | `npm run backup` | Writes an encrypted SQLite snapshot to `data/backups/` (or `--out <dir>`). Use `npm run backup -- --restore <file> --to <dir>` to verify and restore. |
+| `npm run device-match -- --lease <id> --out <path>` or `--device-key-file <path>` | Local hardware-test helper. Exports a lease device key, starting code and start count to a new mode-600 JSON file, or imports a mode-600 device key file into the local device row after checks and an encrypted backup. Never prints the key. See [`docs/hardware-adapter.md`](docs/hardware-adapter.md). |
 | `npm run verify-tokens` | Runs 80 official OpenPAYGO vectors, the lifecycle scenario and golden fixtures. |
 | `npm run typecheck`, `npm test`, `npm run build` | SDK and web typecheck, SDK vitest plus 26 contract tests, and production build. |
 
@@ -194,7 +197,7 @@ OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](doc
 ## Testnet limits
 
 - **Testnet only.** No mainnet, no real funds, no audit, no production or bank-grade claim. Testnet USDC has no value.
-- **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. No real hardware, firmware or keypad was tested. The official OpenPAYGO C device implementation accepted the testnet lease #22 tokens in a desktop test (see [`docs/hardware-adapter.md`](docs/hardware-adapter.md)); that is a software decoder test, not hardware.
+- **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. For the hackathon, the device stays simulated. A first real-device test plan is written, but no date or owner is set yet, and no real hardware, firmware or keypad has been tested. The official OpenPAYGO C device implementation accepted the testnet lease #22 tokens in a desktop test (see [`docs/hardware-adapter.md`](docs/hardware-adapter.md)); that is a software decoder test, not hardware.
 - **Test keys in the demo.** The demo operator and demo customer keys are testnet keys on the server. Device keys are test keys in the server SQLite file. A live service would need a KMS or HSM and per-operator key custody.
 - **Contract trust boundary.** The contract enforces payment destination, payer identity, credit bounds, status, token order and ownership. It cannot verify token digits; the device does. The operator is trusted to issue and deliver tokens after payment. A payment watcher now polls leases and issues tokens for paid credit, including payments made outside the pay page.
 - **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; refunds and disputes are off-chain and operator-led. A clear manual process is in [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md); the app has no automatic refund or dispute flow. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk.
