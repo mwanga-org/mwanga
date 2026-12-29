@@ -1770,3 +1770,29 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Local check on 2026-12-29 05:53 UTC with `PORT=3101 DATA_DIR=/tmp/mwanga-scheduler-test BACKUP_INTERVAL_HOURS=1 npm run start -w web`: server log `backup: wrote mwanga-2026-12-29T05-53-33-229Z.db.enc (131137 bytes)`; file mode `-rw-------`; `/api/health` returned HTTP 200 with `ok: true`, `backup` `{ at: 1798523613, ok: true, file: "mwanga-2026-12-29T05-53-33-229Z.db.enc", bytes: 131137, error: null }`, `backupHealth` `{ ok: true, state: "ok", message: null, intervalHours: 1 }`.
 - Manual `npm run backup -- --out /tmp/mwanga-backup-test` wrote a 131137-byte encrypted snapshot; `npm run backup -- --restore <file> --to /tmp/mwanga-restore-test` restored it and reported `SQLite integrity_check: ok.`
 - Hosted scheduler status after deploy is recorded in the deploy section below. Testnet only; testnet USDC has no value.
+
+## 2026-12-29 05:57 UTC — Hosted deploy 42b9ca4b with backup scheduler
+
+- Railway project `mwanga-s4`, service `web`: deployment `42b9ca4b-d92e-45ce-9788-acf9279d317d` created 05:55:35 UTC from working tree at main `29bb212`, status `SUCCESS`. Previous deployment `d4e921d3-7b14-4986-b307-fbb2b053b18e` is `REMOVED`.
+- Hosted `/api/health` returned HTTP 200 at 05:57 UTC: `ok: true`, `lowFunds: false`, `errors: []`; `backup` `{ at: 1798523827, ok: true, file: "mwanga-2026-12-29T05-57-07-632Z.db.enc", bytes: 172097, error: null }`; `backupHealth` `{ ok: true, state: "ok", message: null, intervalHours: 24 }`; watcher `{ at: 1798523858, checked: 13, maxLeaseId: 19, errors: 0, lastError: null }`; `watcherHealth` `{ ok: true, state: "ok", message: null }`.
+- Hosted `/status` returned HTTP 200 and showed the Backups panel with `Last backup ok`, `Encrypted snapshot ok`, and the banner `All checks pass.`
+- `npm run doctor -- --remote https://mwanga.up.railway.app`: Remote `/api/health` PASS (HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true); Remote payment watcher PASS (last run 23 s ago; checked 13; max lease id 19; errors 0). Summary 12 pass, 0 warn, 1 fail. The single fail is the local-only payment watcher ledger check (last run 75258 s ago; checked 5; errors 5; stale), not a host failure.
+- What this proves: the in-process backup scheduler wrote an encrypted SQLite snapshot on the host 30 s after start, kept the scheduled interval at 24 h, and reported `ok` on `/api/health` and `/status`. It does not prove an off-host copy, KMS/HSM key custody or physical hardware. Testnet only; testnet USDC has no value.
+
+
+## 2026-12-29 05:58:01 UTC — Step 5: doctor health check
+
+- Result: 12 pass, 0 warn, 1 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 36.00 USDC; operator 17.00 USDC
+- Operator XLM: PASS — 9995.0520917 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5339736 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: FAIL — last run 75258s ago; checked 5; errors 5; stale (> 90s); last error: could not read the lease from testnet. Try again.
+- Device row (seed): PASS — 5 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+- Remote payment watcher: PASS — last run 23s ago; checked 13; max lease id 19; errors 0
