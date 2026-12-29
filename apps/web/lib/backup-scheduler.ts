@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { BackupHealthDto, BackupLastRunDto } from "./api";
-import { backupKeyFromEnv, createEncryptedBackup } from "./backup";
+import { backupKeyFromEnv, createEncryptedBackup } from "../../../scripts/backup-core";
 import { getKvValue, setKvValue } from "./db";
 import { getEnv } from "./env";
 

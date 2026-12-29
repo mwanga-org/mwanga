@@ -9,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -126,5 +127,38 @@ export function createEncryptedBackup(params: {
     return { file: finalPath, bytes };
   } finally {
     if (existsSync(rawPath)) rmSync(rawPath);
+  }
+}
+
+export function restoreEncryptedBackup(params: {
+  backupPath: string;
+  targetDir: string;
+  force?: boolean;
+  key: Buffer;
+}): string {
+  const backupPath = path.resolve(params.backupPath);
+  if (!existsSync(backupPath)) throw new Error(`backup file not found: ${backupPath}`);
+  const targetDir = path.resolve(params.targetDir);
+  mkdirSync(targetDir, { recursive: true });
+  const targetPath = path.join(targetDir, "mwanga.db");
+  if (existsSync(targetPath) && !params.force) {
+    throw new Error(`${targetPath} exists; pass --force to overwrite it`);
+  }
+  if (params.force) {
+    for (const suffix of ["-wal", "-shm"]) {
+      const sidecar = `${targetPath}${suffix}`;
+      if (existsSync(sidecar)) rmSync(sidecar);
+    }
+  }
+  const tempPath = path.join(tmpdir(), `mwanga-restore-${randomBytes(6).toString("hex")}.db`);
+  try {
+    const plain = decryptBackupFile(backupPath, params.key);
+    writeFileSync(tempPath, plain, { mode: 0o600 });
+    verifySnapshotFile(tempPath);
+    writeFileSync(targetPath, plain, { mode: 0o600 });
+    chmodSync(targetPath, 0o600);
+    return targetPath;
+  } finally {
+    if (existsSync(tempPath)) rmSync(tempPath);
   }
 }
