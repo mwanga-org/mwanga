@@ -1804,3 +1804,55 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Hosted `/api/health` returned HTTP 200 at 06:17 UTC: `ok: true`, `lowFunds: false`, `errors: []`; `backup` `{ at: 1798525015, ok: true, file: "mwanga-2026-12-29T06-16-55-587Z.db.enc", bytes: 172097, error: null }`; `backupHealth` `{ ok: true, state: "ok", message: null, intervalHours: 24 }`; watcher `{ at: 1798525046, checked: 13, maxLeaseId: 19, errors: 0, lastError: null }`; `watcherHealth` `{ ok: true, state: "ok", message: null }`.
 - Hosted `/status` returned HTTP 200.
 - What this proves: the host runs the shared backup module and wrote an encrypted snapshot after the deploy started. It does not prove an off-host copy, KMS/HSM key custody or physical hardware. Testnet only; testnet USDC has no value.
+
+
+## 2026-12-29 06:21:43 UTC — Step 5: doctor health check
+
+- Result: 12 pass, 0 warn, 1 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 36.00 USDC; operator 17.00 USDC
+- Operator XLM: PASS — 9995.0520917 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5339736 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: FAIL — last run 76680s ago; checked 5; errors 5; stale (> 90s); last error: could not read the lease from testnet. Try again.
+- Device row (seed): PASS — 5 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+- Remote payment watcher: PASS — last run 17s ago; checked 13; max lease id 19; errors 0
+
+
+## 2026-12-29 06:24:37 UTC — Step 5: doctor health check
+
+- Result: 11 pass, 0 warn, 0 fail.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 36.00 USDC; operator 17.00 USDC
+- Operator XLM: PASS — 9995.0520917 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5339736 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: PASS — last run 35s ago; checked 5; max lease id 22; errors 0
+- Device row (seed): PASS — 5 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+
+
+## 2026-12-29 06:24:46 UTC — Step 5: doctor health check
+
+- Result: 13 pass, 0 warn, 0 fail; remote `https://mwanga.up.railway.app/api/health`.
+- Deployment JSON: PASS — testnet; contract CASRX4…424M6B; asset USDC (Testnet USDC, 7 dp)
+- RPC / Horizon / passphrase: PASS — RPC healthy; Horizon reachable; passphrase is Stellar testnet
+- Contract config: PASS — usdc == asset.sac; paused=false; owner GAUBRH…XGDTVT
+- Asset SAC + decimals: PASS — SAC CBIELT…XQDAMA exists; decimals 7
+- Demo customer USDC: PASS — demo customer 36.00 USDC; operator 17.00 USDC
+- Operator XLM: PASS — 9995.0520917 XLM (≥ 5.00); account exists
+- Demo customer XLM: PASS — 9975.5339736 XLM (≥ 2.00)
+- Database writable: PASS — SQLite writable (BEGIN IMMEDIATE / ROLLBACK test)
+- Payment watcher: PASS — last run 43s ago; checked 5; max lease id 22; errors 0
+- Device row (seed): PASS — 5 device row(s); device key present (not shown; encrypted at rest: yes)
+- Token self-test: PASS — throwaway key: days token accepted (value 7, count 2); 998 accepted and PAYGo disabled
+- Remote /api/health: PASS — HTTP 200; ok=true; lowFunds=false; contract.paused=false; db.ok=true; canRun=true
+- Remote payment watcher: PASS — last run 20s ago; checked 13; max lease id 19; errors 0
