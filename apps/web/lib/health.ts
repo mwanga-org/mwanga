@@ -6,6 +6,7 @@ import { checkDbWritable } from "./db";
 import { getEnv } from "./env";
 import { parseDecimalToRaw7 } from "./format";
 import { evaluateWatcherHealth, getWatcherLastRun } from "./watcher";
+import { evaluateBackupHealth, getBackupLastRun } from "./backup-scheduler";
 
 const OPERATOR_MIN_XLM = 50_000_000n; // 5 XLM
 const OPERATOR_DEMO_MIN_XLM = 10_000_000n; // 1 XLM
@@ -168,11 +169,20 @@ async function buildHealthSnapshot(): Promise<HealthSnapshot> {
   const watcherHealth = env.operatorSecret ? evaluateWatcherHealth(watcher) : null;
   if (watcherHealth?.message) errors.push(watcherHealth.message);
 
+  const backup = getBackupLastRun();
+  const backupHealth =
+    env.backupIntervalHours > 0
+      ? evaluateBackupHealth(backup, env.backupIntervalHours)
+      : null;
+  if (backupHealth?.message) errors.push(backupHealth.message);
+
   return {
     ok: contract.matchesAsset && contract.paused !== true && db.ok && errors.length === 0,
     hostedDemo: env.hostedDemo,
     watcher,
     watcherHealth,
+    backup,
+    backupHealth,
     contract,
     asset: {
       code: deployment.asset.code,
@@ -195,6 +205,8 @@ export function toPublicHealth(snapshot: HealthSnapshot): PublicHealthSnapshot {
     hostedDemo: snapshot.hostedDemo,
     watcher: snapshot.watcher,
     watcherHealth: snapshot.watcherHealth,
+    backup: snapshot.backup,
+    backupHealth: snapshot.backupHealth,
     contract: {
       paused: snapshot.contract.paused,
       matchesAsset: snapshot.contract.matchesAsset,

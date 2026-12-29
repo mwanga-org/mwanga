@@ -27,7 +27,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - **Device keys.** The operator holds the device keys, as in normal PAYGo. On the hosted demo they are test keys in the server's SQLite file. A live deployment would need a KMS or HSM with per-operator access. No security claim is made about key storage in this demo.
 - **Token delivery.** The contract does not force an operator to issue a token after a payment. The customer can see paid days on-chain, and the operator's business depends on delivering tokens. In the web app, the pay page issues the token automatically after payment confirms. A payment watcher now polls leases and issues tokens for paid credit, including payments sent directly from a wallet.
 - **Receiving address.** `pay` sends USDC to `lease.operator`. If an operator uses a hot key, that is the operator's risk. The demo operator is a testnet key held by the server.
-- **Refunds and disputes.** There is no refund or chargeback path on-chain. Refunds are off-chain business policy and are not implemented.
+- **Refunds and disputes.** There is no refund or chargeback path on-chain. Refunds are off-chain and operator-led. A manual process is documented in `docs/refunds-and-disputes.md`; no automatic refund or dispute flow is implemented.
 - **Hosted demo keys.** `OPERATOR_SECRET` and `DEMO_CUSTOMER_SECRET` are testnet keys stored as host environment variables, with small test balances. The deploy key (`DEPLOY_SECRET`) is not on the host. Demo keys and device keys are test-only.
 
 ## 3. Threat notes
@@ -63,7 +63,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - `/api/leases` is limited to 50 rows with a 5 s cache, and device fields are returned only to a caller with the operator key.
 - `/api/demo/state` returns a minimal health view (no balances, addresses, secret flags or raw error text). `/api/health` returns HTTP 503 when `ok` is false, including when the payment watcher records errors or stops updating (ledger older than 3 watcher intervals, at least 90 s, after a startup grace period of the same length).
 - Request bodies are limited to 8 KB. Responses set `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, HSTS and `Permissions-Policy`.
-- `npm run backup` writes an encrypted SQLite snapshot; restore checks SQLite integrity and required tables first.
+- `npm run backup` writes an encrypted SQLite snapshot; restore checks SQLite integrity and required tables first. The hosted app also runs an in-process backup scheduler (default every 24 h when `HOSTED_DEMO=1`, `BACKUP_INTERVAL_HOURS` 0 disables), keeps the 7 newest snapshots and reports status on `/status` and `/api/health`. A failed backup makes `/api/health` return HTTP 503. `BACKUP_KEY` or `OPERATOR_SECRET` provides the backup encryption key.
 - `deployments/testnet.json` records only public network data: contract id, owner, operator, demo customer, asset and demo terms. When the contract id changes, app startup clears old lease, device, demo run and lease lock rows and stores the new contract id; this applies to testnet data only.
 - The hosted demo uses two server-side testnet keys and persistent SQLite on a mounted disk. Never run hosted SQLite on a serverless or ephemeral filesystem.
 - CI (`.github/workflows/ci.yml`) runs with no repository secrets.
@@ -87,10 +87,10 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 - Device keys are test keys encrypted at rest in SQLite with a key derived from the server environment. A live service would need a KMS/HSM, per-operator key isolation, key rotation and operational controls.
 - The contract owner is fixed at deploy; there is no `transfer_owner` function. To change the owner, deploy a new contract instance.
 - The current testnet contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` was redeployed on 2026-12-26 with the index cap (100 entries) and view TTL extensions. The previous contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` is historical. A source change needs a new deploy and fresh evidence to take effect on testnet.
-- Backups are scripted (`npm run backup`) but no scheduler runs on the host. Run it manually or from a host timer.
+- Backups run from an in-process scheduler in the hosted app (default every 24 h when `HOSTED_DEMO=1`) and from `npm run backup`. Snapshots stay on the same data volume as SQLite; no off-host copy is configured. Copy snapshots off-host if you need protection from loss of the whole volume. Key custody is still demo-grade: testnet keys in host environment variables and device keys encrypted with an app-held key; no KMS/HSM is built.
 - The contract does not verify token digits. The operator is trusted to generate valid tokens and deliver them after payment.
 - A payment watcher polls leases every 30 s and issues tokens for paid credit, including payments outside the pay page. Manual issue remains available.
-- No refunds, chargebacks, escrow or dispute process on-chain.
+- No refunds, chargebacks, escrow or dispute process on-chain. Refunds and disputes are off-chain and operator-led (`docs/refunds-and-disputes.md`).
 - The simulator waiting period lives in server memory and resets on restart. Days left count from simulator rebuild time; counts, replay rejection and PAYGo state are rebuilt from accepted tokens.
 - Only the Albedo web wallet path was tested in a browser. Browser extension wallets were not tested.
 - `npm run e2e` spends 7.00 testnet USDC from the demo customer per run; `npm run fund` recycles USDC from the operator back to the demo customer to keep the hosted demo float at the 50.00 target.

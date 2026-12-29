@@ -130,11 +130,30 @@ export interface WatcherHealthDto {
   message: string | null;
 }
 
+export interface BackupLastRunDto {
+  at: number;
+  ok: boolean;
+  file: string | null;
+  bytes: number | null;
+  error: string | null;
+}
+
+export type BackupHealthState = "ok" | "errors" | "stale" | "starting";
+
+export interface BackupHealthDto {
+  ok: boolean;
+  state: BackupHealthState;
+  message: string | null;
+  intervalHours: number;
+}
+
 export interface HealthSnapshot {
   ok: boolean;
   hostedDemo: boolean;
   watcher: WatcherLastRunDto | null;
   watcherHealth: WatcherHealthDto | null;
+  backup: BackupLastRunDto | null;
+  backupHealth: BackupHealthDto | null;
   contract: {
     id: string;
     owner: string | null;
@@ -175,6 +194,8 @@ export interface PublicHealthSnapshot {
   hostedDemo: boolean;
   watcher: WatcherLastRunDto | null;
   watcherHealth: WatcherHealthDto | null;
+  backup: BackupLastRunDto | null;
+  backupHealth: BackupHealthDto | null;
   contract: {
     paused: boolean | null;
     matchesAsset: boolean;

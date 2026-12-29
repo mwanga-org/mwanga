@@ -29,7 +29,7 @@ What is new in Mwanga is a PAYGo lease product: a shared lease ledger, direct cu
 - **PAYGo customers:** connect a testnet Stellar wallet, pay for days, receive a 9-digit OpenPAYGO token and enter it in the simulated device. They can also use the hosted demo's test customer with no wallet.
 - **Device integrators:** use the open contract and token backend as a reference for lease state, counts and OpenPAYGO token issuance.
 
-Not for yet: real hardware control or firmware, mobile money, cards or bank rails, mainnet, real funds, KYC, credit scoring, refunds or disputes, or a custom unlock format.
+Not for yet: real hardware control or firmware, mobile money, cards or bank rails, mainnet, real funds, KYC, credit scoring, on-chain refunds or disputes (an off-chain operator process is in [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md)), or a custom unlock format.
 
 ## How it works
 
@@ -79,7 +79,8 @@ Environment names (no secret values are listed here):
 | `DEMO_DAILY_RUNS`, `DEMO_COOLDOWN_MS` | Hosted demo total daily run cap (default 20) and cooldown (default 30000 ms) |
 | `DEMO_IP_DAILY_RUNS` | Per-visitor daily demo run cap (default 5) |
 | `WATCHER_INTERVAL_MS`, `WATCHER_CONCURRENCY` | Payment watcher poll interval in ms (default 30000; 5000–600000) and lease checks at once (default 4; 1–8) |
-| `BACKUP_KEY` | Optional 64-hex key for `npm run backup`; if unset, a key is derived from `OPERATOR_SECRET`. |
+| `BACKUP_KEY` | Optional 64-hex key for backups; if unset, a key is derived from `OPERATOR_SECRET`. |
+| `BACKUP_INTERVAL_HOURS` | Hosted backup scheduler interval in hours (0 disables, 1..168; default 24 when `HOSTED_DEMO=1`, else 0). |
 | `DEPLOY_SECRET` | Deployment scripts only. Never set on the host. |
 | `E2E_TIMEOUT_MS` | `e2e` script timeout (default 180000 ms) |
 
@@ -108,7 +109,7 @@ Hosted demo limits: one run at a time, 30 s cooldown per visitor, `DEMO_IP_DAILY
 
 Operator access: `/operator` asks for `OPERATOR_API_KEY` and keeps it only in the browser tab. Without the key, the ledger is read-only and lease creation and manual token issue stay locked. The pay page issues tokens with the payment transaction hash, which the server verifies on testnet against the lease and customer. The simulator accepts tokens from the same origin with a per-IP rate limit. Device keys are encrypted at rest with AES-256-GCM (key from `DEVICE_KEY_ENC_KEY` or derived from `OPERATOR_SECRET`). The hosted server response includes security headers (frame deny, nosniff, referrer policy, HSTS).
 
-Backup and restore: `npm run backup` writes an encrypted SQLite snapshot to `data/backups/` (mode 600). Restore checks the SQLite integrity and required tables before it writes. Run it from a host timer or by hand; the hosted demo does not run a backup scheduler.
+Backup and restore: `npm run backup` writes an encrypted SQLite snapshot to `data/backups/` (mode 600). The hosted app also runs an in-process backup scheduler (`apps/web/lib/backup-scheduler.ts`): a first snapshot 30 s after start, then every `BACKUP_INTERVAL_HOURS` (default 24 when `HOSTED_DEMO=1`; 0 disables). It keeps the 7 newest snapshots and reports status on `/status` and `/api/health`. A failed backup makes `/api/health` return HTTP 503. Restore checks the SQLite integrity and required tables before it writes. Run it from a host timer or by hand as an extra layer; see [`docs/operations.md`](docs/operations.md).
 
 ## Evidence
 
@@ -185,17 +186,17 @@ What Mwanga adds on top, and what a judge can verify from this repository:
 - **An official-decoder simulator** that rejects replayed tokens (`value = -2`) and keeps accepted tokens in SQLite.
 - **Operator console** (create lease, view credit, issue days or 998 ownership token) and a **customer pay page** that signs `pay` in the browser.
 - **One-command local setup** (`npm run demo`) and a **hosted one-button demo** with no wallet and transaction links.
-- **Honest limits** written down: no mainnet, no hardware, no refunds, no audit claim. (Payment watcher is now built.)
+- **Honest limits** written down: no mainnet, no hardware, no on-chain refunds, no audit claim. (Payment watcher and hosted backup scheduler are built; the refund process is documented off-chain.)
 
 OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](docs/security.md).
 
 ## Testnet limits
 
 - **Testnet only.** No mainnet, no real funds, no audit, no production or bank-grade claim. Testnet USDC has no value.
-- **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. No real hardware, firmware or keypad was tested.
+- **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. No real hardware, firmware or keypad was tested. The official OpenPAYGO C device implementation accepted the testnet lease #22 tokens in a desktop test (see [`docs/hardware-adapter.md`](docs/hardware-adapter.md)); that is a software decoder test, not hardware.
 - **Test keys in the demo.** The demo operator and demo customer keys are testnet keys on the server. Device keys are test keys in the server SQLite file. A live service would need a KMS or HSM and per-operator key custody.
 - **Contract trust boundary.** The contract enforces payment destination, payer identity, credit bounds, status, token order and ownership. It cannot verify token digits; the device does. The operator is trusted to issue and deliver tokens after payment. A payment watcher now polls leases and issues tokens for paid credit, including payments made outside the pay page.
-- **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; any refund or dispute is an off-chain business matter and is not implemented here. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk.
+- **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; refunds and disputes are off-chain and operator-led. A clear manual process is in [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md); the app has no automatic refund or dispute flow. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk.
 - **Wallets.** Browser wallet-signed `pay` was tested with the Albedo web wallet via Stellar Wallets Kit. The kit is initialised with `defaultModules()`, which includes Freighter (Varial), xBull, Lobstr, Albedo and Hana. The installed LOBSTR extension (`2.2.0`) was tried on 2026-12-27, but it needs pairing with the LOBSTR mobile app on a phone to connect; the test stopped at connect, so no extension-signed payment was completed. Freighter is not installed. The hosted demo needs no wallet.
 - **Hosted demo.** One run at a time, 30 s cooldown, 20 runs per day, low-funds guard. The hosted app uses a single Node process and persistent SQLite on a mounted disk; do not use a serverless or ephemeral filesystem. Hosted uptime is not guaranteed. Each run spends 7.00 testnet USDC from the demo customer; run `npm run fund` to recycle it back to 50.00.
 - **Simulator limits.** Days left count from simulator rebuild time. Counts, replay rejection and PAYGo state are exact rebuilds from accepted tokens. The waiting period after an invalid token lives in server memory and resets on restart.
@@ -223,9 +224,9 @@ Stretch status:
 | S1 Counter-sync token (999) | Not built |
 | S2 Payment watcher | Built and live: polls leases every 30 s and issues tokens for paid credit; hosted ledger proof on lease #13; status, health and remote doctor fail on watcher errors or a stale ledger |
 | S3 Operator portfolio view | Built: aggregates all leases, paid days and unissued credit in the operator console |
-| S4 Hardware adapter notes | Not built: design notes and SDK interface only; no hardware tested |
+| S4 Hardware path notes | Done as notes plus an official C device implementation test; no hardware adapter module and no physical hardware tested |
 
-S2 is built, verified on testnet and live on the host (a direct CLI payment on lease #13 produced both tokens automatically). S3 is built (server-side portfolio aggregate over the whole lease table, shown on `/operator`). S4 is design notes only; S1 (counter sync 999) is not built.
+S2 is built, verified on testnet and live on the host (a direct CLI payment on lease #13 produced both tokens automatically). S3 is built (server-side portfolio aggregate over the whole lease table, shown on `/operator`). S4 is the hardware path notes plus a test with the official OpenPAYGO C device implementation; no hardware adapter module and no physical hardware test exist. S1 (counter sync 999) is not built.
 
 ## Security
 
@@ -237,10 +238,11 @@ The trust model, threat notes, key handling, contract guarantees and known limit
 - [`docs/interop.md`](docs/interop.md) — OpenPAYGO library versions, Node version, 80-vector result, lifecycle scenario, parity findings and Python cross-check.
 - [`docs/security.md`](docs/security.md) — security and trust model.
 - [`docs/spikes.md`](docs/spikes.md) — S1–S4 spike results, gates and limits.
-- [`docs/hardware-adapter.md`](docs/hardware-adapter.md) — real-device adapter notes and untested list.
+- [`docs/hardware-adapter.md`](docs/hardware-adapter.md) — hardware path, official C device test, first hardware test plan and untested list.
+- [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md) — off-chain refund and dispute process (manual, operator-led).
 - [`docs/future-work.md`](docs/future-work.md) — design starts and blockers for follow-up work.
 - [`docs/wallet-tests.md`](docs/wallet-tests.md) — wallet test record and Freighter test plan.
-- [`docs/operations.md`](docs/operations.md) — backup scheduler, status page and watcher notes.
+- [`docs/operations.md`](docs/operations.md) — backup scheduler, key custody plan, status page and watcher notes.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`PRD.md`](PRD.md) — architecture and product requirements.
 
 ## License

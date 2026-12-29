@@ -1750,3 +1750,23 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Ownership token `133885775` (value 998, count 3) was entered in the local simulator (POST `/api/leases/22/sim/enter`). The simulator accepted it (value 998, count 3, type 1) and returned the view `paygEnabled: false`, `lastCount: 3`, `daysLeft: 14`. GET `/api/leases/22/sim` after entry: `paygEnabled: false`, `lastCount: 3`, `daysLeft: 14`, `usedCounts: [-13, -12, …, 3]`, `enteredTokens: ["144037791", "133885775"]`. The telemetry row refreshed to `paygEnabled: false`, `lastCount: 3`, `daysLeft: 14` at 07:33:30 UTC.
 - Lease #22 final state from `/api/leases/22`: status `owned`, paid 14 / 14 days, token days 14, token seq 2, last token count 3, credit 0; tokens `144037791` (seq 1, days, value 14, count 2) and `133885775` (seq 2, ownership, value 998, count 3).
 - What this proves: on a new local lease, the official decoder simulator accepted the days token first and showed 14 days left with PAYGo enabled; after the 998 ownership token it disabled PAYGo and kept 14 days left. It does not prove hardware, hosted behavior or mainnet. Limits: simulated hardware, local server, testnet only; the 14 paid days were issued as one 14-day token. Testnet only; testnet USDC has no value.
+
+## 2026-12-29 — Official OpenPAYGO C device test (lease #22 tokens)
+
+- Source: `https://github.com/EnAccess/OpenPAYGO-HW` at commit `7982cc76db5feed073cbcd496cb8f520be83789b`, `examples/neutral_example_implentation` (official neutral C device implementation with a Unix keypad CLI). Built on Linux with `gcc`: `make CC="gcc -DDEBUG"`.
+- Test setup: a temporary copy of `unix_device/device_functions.c` outside the repository was set to the local test lease #22 device key, starting code `959478777` and start count `0`. The key was read from the local encrypted SQLite row for the test only and was not printed, logged or committed. This is the official C example logic; `StoreActivationVariables()` and `LoadActivationVariables()` are empty in the example, so state is in memory for one process.
+- Command: `printf '*144037791#*133885775#*144037791#' | timeout 2 stdbuf -o0 -e0 ./opaygo.bin`.
+- Results:
+  - Enter `144037791` (lease #22 days token): value `14`, count `2`, max count `2`, 1,209,600 s left (14 days), green LED 2 (Add Time accepted).
+  - Enter `133885775` (lease #22 ownership 998 token): value `998`, count `3`, max count `3`, green LED 5 (PAYGo disabled), time left unchanged at 1,209,600 s.
+  - Replay `144037791`: value `-2`, count stays `3`, no days added.
+- Second run with the public fixture key (`a29ab82edc5fbbc41ec9530f6dac86b1`, starting code `123456789`, start count 0): golden fixtures `016609796` (value 7, count 2), `490583792` (value 3, count 4) and `129635787` (value 998, count 5) were accepted, and replay of `016609796` returned `-2`.
+- What this proves: an independent official OpenPAYGO C device decoder accepts the same Mwanga testnet lease tokens as the Node `Meter` and the simulator.
+- What this does not prove: no physical hardware, MCU firmware build, keypad, display, secure key storage, power loss, waiting period on hardware or radio link was tested. The C example is a desktop device-logic simulation, not hardware. S1 counter-sync 999 is still not built. Testnet only; testnet USDC has no value.
+
+## 2026-12-29 — Hosted backup scheduler (local production build check)
+
+- Code: `apps/web/lib/backup-scheduler.ts` starts from `apps/web/instrumentation.ts`; interval from `BACKUP_INTERVAL_HOURS` (0 disables, 1..168; default 24 when `HOSTED_DEMO=1`, else 0). First snapshot 30 s after start, then every interval. Snapshots are encrypted with `BACKUP_KEY` or a key derived from `OPERATOR_SECRET`, written to `$DATA_DIR/backups/` (mode 600), and pruned to the 7 newest.
+- Local check on 2026-12-29 05:53 UTC with `PORT=3101 DATA_DIR=/tmp/mwanga-scheduler-test BACKUP_INTERVAL_HOURS=1 npm run start -w web`: server log `backup: wrote mwanga-2026-12-29T05-53-33-229Z.db.enc (131137 bytes)`; file mode `-rw-------`; `/api/health` returned HTTP 200 with `ok: true`, `backup` `{ at: 1798523613, ok: true, file: "mwanga-2026-12-29T05-53-33-229Z.db.enc", bytes: 131137, error: null }`, `backupHealth` `{ ok: true, state: "ok", message: null, intervalHours: 1 }`.
+- Manual `npm run backup -- --out /tmp/mwanga-backup-test` wrote a 131137-byte encrypted snapshot; `npm run backup -- --restore <file> --to /tmp/mwanga-restore-test` restored it and reported `SQLite integrity_check: ok.`
+- Hosted scheduler status after deploy is recorded in the deploy section below. Testnet only; testnet USDC has no value.

@@ -23,6 +23,8 @@ const envSchema = z.object({
   DEMO_DAILY_RUNS: optionalString(z.string().regex(/^\d+$/)),
   DEMO_COOLDOWN_MS: optionalString(z.string().regex(/^\d+$/)),
   DEMO_IP_DAILY_RUNS: optionalString(z.string().regex(/^\d+$/)),
+  BACKUP_KEY: optionalString(z.string().regex(/^[0-9a-fA-F]{64}$/)),
+  BACKUP_INTERVAL_HOURS: optionalString(z.string().regex(/^\d+$/)),
 });
 
 export type AppEnv = {
@@ -37,6 +39,8 @@ export type AppEnv = {
   demoCustomerSecret?: string;
   operatorApiKey?: string;
   deviceKeyEncKey?: string;
+  backupKey?: string;
+  backupIntervalHours: number;
 };
 
 function findProjectRoot(start: string): string {
@@ -87,6 +91,13 @@ export function getEnv(): AppEnv {
   if (!Number.isInteger(ipDailyRuns) || ipDailyRuns < 1 || ipDailyRuns > 1000) {
     throw new Error("DEMO_IP_DAILY_RUNS must be an integer between 1 and 1000");
   }
+  let backupIntervalHours = parsed.HOSTED_DEMO === "1" ? 24 : 0;
+  if (parsed.BACKUP_INTERVAL_HOURS !== undefined) {
+    backupIntervalHours = Number(parsed.BACKUP_INTERVAL_HOURS);
+    if (!Number.isInteger(backupIntervalHours) || backupIntervalHours < 0 || backupIntervalHours > 168) {
+      throw new Error("BACKUP_INTERVAL_HOURS must be an integer between 0 and 168");
+    }
+  }
   cached = {
     network: parsed.STELLAR_NETWORK,
     dataDir,
@@ -99,6 +110,8 @@ export function getEnv(): AppEnv {
     demoCustomerSecret: parsed.DEMO_CUSTOMER_SECRET,
     operatorApiKey: parsed.OPERATOR_API_KEY,
     deviceKeyEncKey: parsed.DEVICE_KEY_ENC_KEY,
+    backupKey: parsed.BACKUP_KEY,
+    backupIntervalHours,
   };
   return cached;
 }

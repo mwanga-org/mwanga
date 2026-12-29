@@ -1,37 +1,138 @@
-# Hardware Adapter Notes
+# Hardware Path and Adapter Notes
 
-Status: design start only. No hardware adapter is implemented and no hardware was tested.
+Status: no physical device, firmware, keypad or display was tested. The device
+in the product is still a server-side simulator that runs the official
+`openpayg-token-node` `Meter`. This document now includes a test with the
+official OpenPAYGO C device implementation (a desktop keypad simulation, not
+hardware) and the steps for the first real hardware test.
 
-The simulator uses the official `openpayg-token-node` `Meter`. A real OpenPAYGO meter
-does the same work in firmware. This note maps the simulator calls to firmware calls so a
-device integrator can plug in a real meter without changing the contract.
+## What is tested
 
-## Interface
-
-No adapter code is implemented yet. This table maps the simulator calls to the firmware
-actions a real adapter would need.
-
-| Simulator call | Adapter call | Real firmware action |
+| Decoder | Source | Test result |
 |---|---|---|
-| `createSimulator(device)` | adapter constructor | Load the 16-byte key, starting code and start count from secure storage. |
-| `enterToken(meter, token)` | `adapter.enterToken(token)` | Read the 9-digit keypad code and decode it with the OpenPAYGO algorithm. |
-| `simulatorView(meter, result)` | `adapter.state()` | Return days left, last count, PAYGo on/off and the last entry result. |
-| waiting period | firmware-side lock | Lock entry for 1 minute after an invalid code, doubling to 512 minutes. |
+| Official Node `Meter` (`openpayg-token-node@1.0.0`) | npm dependency | Used by the simulator. Accepts days and 998 tokens, replay returns `value = -2`. 80/80 official vectors pass. |
+| Official Python `openpaygo 0.8.1` | pip package | Cross-check in `docs/interop.md`: Node tokens decode in Python and Python tokens decode in Node. |
+| Official C device implementation | `https://github.com/EnAccess/OpenPAYGO-HW` at commit `7982cc76db5feed073cbcd496cb8f520be83789b`, `examples/neutral_example_implentation`, built with `gcc` | Tested on 2026-12-29 with testnet lease #22 tokens. See below. |
+
+### C device implementation test (2026-12-29)
+
+The neutral C example was built on Linux with its built-in `DEBUG` output. A
+temporary copy of `unix_device/device_functions.c` (outside the repository) was
+set to the local test lease #22 device key, starting code `959478777` and start
+count `0`. The key was read from the local encrypted SQLite row for the test
+only and was not printed, logged or committed. The run used:
+
+```bash
+printf '*144037791#*133885775#*144037791#' | timeout 2 stdbuf -o0 -e0 ./opaygo.bin
+```
+
+Lease #22 tokens are testnet lease tokens: `144037791` (days 14, count 2) and
+`133885775` (ownership 998, count 3). Results:
+
+| Entered token | C device result | Meaning |
+|---|---|---|
+| `144037791` | value `14`, count `2`, max count `2`, 1,209,600 s left (14 days), green LED 2 | Days token accepted in Add Time mode. |
+| `133885775` | value `998`, count `3`, max count `3`, green LED 5, time left unchanged | Ownership accepted; PAYGo disabled. |
+| `144037791` (replay) | value `-2`, count stays `3` | Replay rejected as used; no days added. |
+
+A second run with the public fixture key (`a29ab82edc5fbbc41ec9530f6dac86b1`,
+starting code `123456789`, start count 0) accepted the golden fixture tokens
+`016609796` (value 7, count 2), `490583792` (value 3, count 4) and `129635787`
+(value 998, count 5), then rejected the replay of `016609796` with `-2`.
+
+What this proves: an independent official C device decoder accepts the same
+Mwanga testnet tokens as the Node `Meter` and the simulator.
+
+What this does not prove: no physical hardware, MCU firmware build, keypad,
+display, secure key storage, real-time clock, power-loss behavior, waiting
+period on hardware, or radio link was tested. The C example is a desktop
+device-logic simulation, not hardware. Do not claim hardware support.
+
+## Hardware path (how a real device connects)
+
+1. **Provision the device.** Give the device a 16-byte OpenPAYGO key, a 9-digit
+   starting code and a start count (Mwanga uses 0 for new leases). Store the
+   key in device secure storage. Mwanga stores only `device_hash` =
+   SHA-256(serial) on-chain and keeps the device key off-chain with the
+   operator.
+2. **Issue the token.** The server uses the official library. Days tokens are
+   Add Time (even count); the ownership token is 998 in Set Time (odd count).
+   Each count is `last + 1` or `last + 2`. The 9-digit token is zero-padded on
+   display. The contract enforces credit, status, parity and count order.
+3. **Deliver the token.** The customer reads the 9 digits and enters them on
+   the device keypad. A phone app, SMS or Bluetooth link is a delivery option
+   for later; Mwanga does not send tokens over SMS or Bluetooth.
+4. **Decode on the device.** Use an official OpenPAYGO device implementation
+   (the C/C++ neutral example, Arduino sketch or HDK from EnAccess). The device
+   checks the token digits, adds or sets days, marks the count as used, rejects
+   replay with value `-2`, and applies the waiting period after invalid codes.
+   A valid 998 token disables PAYGo for good.
+5. **Keep the server in sync.** The lease and token records stay on-chain. The
+   payment watcher issues tokens for paid credit, including direct wallet
+   payments. If the device missed tokens, the contract and app need a
+   counter-sync path before a 999 token can be used.
+
+## Counter-sync token (999)
+
+Not built in Mwanga. The C device and the OpenPAYGO libraries support value
+999 (counter sync), but the Mwanga contract has no `TokenKind::Sync` and the
+SDK has no 999 issuance. Do not send 999 tokens to a Mwanga lease. Adding it
+needs a contract change, redeploy, tests and fresh testnet evidence; see
+`docs/future-work.md`.
+
+## Adapter interface (target)
+
+No hardware adapter module is implemented. This is the shape a real adapter
+would use if a physical device is connected to an operator machine:
+
+| Simulator call | Adapter call | Real device action |
+|---|---|---|
+| `createSimulator(device)` | adapter constructor | Load the 16-byte key, starting code and start count from device secure storage. |
+| `enterToken(meter, token)` | `adapter.enterToken(token)` | Send the 9-digit token to the device keypad input (or read it from the keypad). |
+| `simulatorView(meter, result)` | `adapter.state()` | Read days left, last count, PAYGo on/off and the last entry result from the device. |
+
+Target result shape for an adapter: `{ result: "accepted" | "used" | "invalid",
+value, count, paygEnabled, daysLeft, lastCount }`. The adapter must not call the
+contract or receive the device key from the server. Payment and token issue
+stay on the server and chain. The key never goes on-chain.
+
+## First hardware test plan (not run)
+
+1. Get one OpenPAYGO-compatible device with a documented key provisioning
+   method and a test key. Record model and firmware version.
+2. Create a fresh testnet lease for that device (start count 0, 14 days). Record
+   the lease id and the device hash. Do not publish the key.
+3. Run `npm run fund` if needed. Pay 7 days on `/pay/[leaseId]` or via a
+   wallet. Issue the days token (value 7, count 2).
+4. Enter the token on the physical keypad. Confirm the device accepts it and
+   shows about 7 days.
+5. Pay the remaining 7 days. Issue the token (count 4). Enter it; confirm about
+   14 days. Issue the 998 ownership token (count 5). Enter it; confirm PAYGo is
+   disabled and the device stays on.
+6. Re-enter the first token. Confirm the device rejects it as used and adds no
+   days.
+7. If supported, power-cycle the device and confirm count, days and PAYGo state
+   persist.
+8. Record device model, firmware, date, lease id, tx hashes, token digits and
+   the observed device display/output in `docs/evidence.md`. Do not record the
+   key or serial.
 
 ## Rules for a real adapter
 
-- The device key stays in device secure storage. It is never sent to the server or the chain.
-- The adapter returns the same result shape as the simulator: accepted, used (`value = -2`) or
-  invalid (`value = null`), plus `paygEnabled`, `lastCount` and `daysLeft`.
-- The adapter does not call the contract. Payment and token issue stay on the server and chain.
-- The key is never sent to the server or the chain.
+- The device key stays in device secure storage. It is never sent to the server
+  or the chain.
+- The adapter returns the same result shape as the simulator: accepted, used
+  (`value = -2`) or invalid (`value = null`), plus `paygEnabled`, `lastCount`
+  and `daysLeft`.
+- The adapter does not call the contract. Payment and token issue stay on the
+  server and chain.
+- A real device test needs a real meter, a test key and a recorded transaction
+  and token flow. Do not claim hardware support until that evidence exists.
 
 ## Not tested
 
-- No real device, firmware, keypad, display, battery state, real-time clock or radio link.
+- No real device, firmware, keypad, display, battery state, real-time clock or
+  radio link.
 - No key provisioning, key rotation or secure element.
 - No waiting-period persistence across device power cycles.
 - No timing or tamper behavior.
-
-A hardware test needs a real meter, a test key and a recorded transaction and token flow. Do
-not claim hardware support until that evidence exists.

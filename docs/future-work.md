@@ -29,15 +29,14 @@ without approval.
 
 ## Refunds and disputes
 
-Status: design only. No on-chain refund path exists and none is planned here.
+Status: off-chain process documented in `docs/refunds-and-disputes.md`; no app code. No on-chain refund path exists and none is planned here.
 
-Off-chain process to document for operators:
+Still to build if an operator needs it:
 
-1. Customer raises a dispute with the operator (receipt: tx hash, lease id).
-2. Operator checks the `pay` transaction and `paid_days` on-chain.
-3. Operator may refund testnet USDC by a direct transfer and record the tx.
-4. Store a dispute row (lease id, customer, opened at, status, resolution tx) for traceability.
-5. No chargeback, escrow or on-chain dispute exists. Say so clearly.
+1. A dispute row (lease id, customer, opened at, status, resolution tx) in the operator database.
+2. A capped, approved goodwill-refund flow with an operator wallet balance check.
+
+No chargeback, escrow or on-chain dispute exists. Say so clearly.
 
 ## Localization
 
