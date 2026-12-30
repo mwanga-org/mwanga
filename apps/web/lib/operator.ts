@@ -13,9 +13,11 @@ import {
 import type { Transaction, xdr } from "@stellar/stellar-sdk";
 import {
   ContractCallError,
+  COUNTER_SYNC_VALUE,
   canIssueDays,
   canIssueOwnership,
   createLeaseClient,
+  generateCounterSyncToken,
   generateDaysToken,
   generateOwnershipToken,
   getDeployment,
@@ -387,8 +389,8 @@ export async function issueLeaseToken(
   leaseId: number,
   kind: TokenKind,
 ): Promise<IssueResponseDto> {
-  if (kind !== "days" && kind !== "ownership") {
-    throw new HttpError(400, "bad_input", "kind must be days or ownership");
+  if (kind !== "days" && kind !== "ownership" && kind !== "sync") {
+    throw new HttpError(400, "bad_input", "kind must be days, ownership or sync");
   }
   if (!acquireLeaseLock(leaseId, ISSUE_LOCK_TTL_MS)) {
     throw new HttpError(409, "busy", "a token issue is already in progress for this lease");
@@ -431,7 +433,7 @@ export async function issueLeaseToken(
         } catch {
           throw new HttpError(500, "issue_failed", "token generation failed");
         }
-      } else {
+      } else if (kind === "ownership") {
         const decision = canIssueOwnership(lease);
         if (!decision.ok) {
           throw new HttpError(409, "not_fully_paid", "the ownership token needs full payment first");
@@ -440,6 +442,17 @@ export async function issueLeaseToken(
         value = OWNERSHIP_VALUE;
         try {
           generated = generateOwnershipToken(deviceConfig, lease.lastTokenCount);
+        } catch {
+          throw new HttpError(500, "issue_failed", "token generation failed");
+        }
+      } else {
+        if (lease.status !== "active") {
+          throw new HttpError(409, "issue_failed", "the lease is not active.");
+        }
+        days = 0;
+        value = COUNTER_SYNC_VALUE;
+        try {
+          generated = generateCounterSyncToken(deviceConfig, lease.lastTokenCount);
         } catch {
           throw new HttpError(500, "issue_failed", "token generation failed");
         }

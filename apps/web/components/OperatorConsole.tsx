@@ -37,9 +37,11 @@ const EMPTY_PORTFOLIO: PortfolioDto = {
 export function OperatorConsole({
   demoCustomer,
   assetLabel,
+  supportsCounterSync,
 }: {
   demoCustomer: string;
   assetLabel: string;
+  supportsCounterSync: boolean;
 }) {
   const [leases, setLeases] = useState<LeaseListItemDto[]>(() =>
     peekPreloadedJson<LeaseListResponseDto>("/api/leases")?.leases ?? [],
@@ -91,7 +93,7 @@ export function OperatorConsole({
     void refresh();
   }
 
-  async function handleIssue(item: LeaseListItemDto, kind: "days" | "ownership") {
+  async function handleIssue(item: LeaseListItemDto, kind: "days" | "ownership" | "sync") {
     const key = `${item.id}:${kind}`;
     setIssuing(key);
     setError("");
@@ -251,6 +253,7 @@ export function OperatorConsole({
                   const lease = item.lease;
                   const canDays = Boolean(lease && item.canIssueDays.ok);
                   const canOwn = Boolean(lease && item.canIssueOwnership.ok);
+                  const canSync = supportsCounterSync && lease?.status === "active";
                   const rowBusy = issuing !== null && issuing.startsWith(`${item.id}:`);
                   return (
                     <tr key={item.id}>
@@ -363,6 +366,23 @@ export function OperatorConsole({
                               {issuing === `${item.id}:ownership`
                                 ? "Issuing…"
                                 : "Issue ownership token (998)"}
+                            </button>
+                          ) : null}
+                          {canSync ? (
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              type="button"
+                              disabled={issuing !== null || !item.device}
+                              onClick={() => void handleIssue(item, "sync")}
+                              title={
+                                !item.device
+                                  ? "No device key stored for this lease"
+                                  : "Set the device count to the server count. Adds no days."
+                              }
+                            >
+                              {issuing === `${item.id}:sync`
+                                ? "Issuing…"
+                                : "Issue counter-sync token (999)"}
                             </button>
                           ) : null}
                           {rowBusy ? <span className="muted small">Confirming on testnet…</span> : null}

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createLeaseClient } from "@mwanga/sdk";
+import { createLeaseClient, getDeployment } from "@mwanga/sdk";
 import { z } from "zod";
 import { assertSameOrigin, operatorHeaderState } from "@/lib/auth";
 import { HttpError, parseLeaseId, readJsonBody, routeError } from "@/lib/http";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const issueSchema = z.object({
-  kind: z.enum(["days", "ownership"]),
+  kind: z.enum(["days", "ownership", "sync"]),
   paymentTxHash: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
 });
 
@@ -23,10 +23,18 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
     const body = await readJsonBody(request);
     const parsed = issueSchema.safeParse(body);
     if (!parsed.success) {
-      throw new HttpError(400, "bad_input", "kind must be days or ownership");
+      throw new HttpError(400, "bad_input", "kind must be days, ownership or sync");
     }
 
-    if (operatorHeaderState(request) === "missing") {
+    const headerState = operatorHeaderState(request);
+    if (parsed.data.kind === "sync" && headerState !== "ok") {
+      throw new HttpError(401, "unauthorized", "operator access key is required for counter-sync");
+    }
+    if (parsed.data.kind === "sync" && !getDeployment().supportsCounterSync) {
+      throw new HttpError(409, "issue_failed", "counter-sync is not supported by this contract");
+    }
+
+    if (headerState === "missing") {
       const txHash = parsed.data.paymentTxHash?.toLowerCase();
       if (!txHash) {
         throw new HttpError(

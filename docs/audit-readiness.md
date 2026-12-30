@@ -11,7 +11,7 @@ WASM hash.
 - Network: Stellar testnet only. No mainnet deployment.
 - Contract: `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` (`contracts/lease`).
 - Testnet asset: USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`.
-- The deployed contract and current source both include `TokenKind::Sync` (999). `deployments/testnet.json` has `supportsCounterSync: true`. The app has no 999 issue path.
+- The deployed contract and current source both include `TokenKind::Sync` (999). `deployments/testnet.json` has `supportsCounterSync: true`. The app has a guarded 999 issue action in `/operator` that needs the operator key and appears only when `supportsCounterSync` is true and the lease is active.
 
 ## Frozen contract interface
 
@@ -93,7 +93,7 @@ flow on lease #1 is recorded in `docs/evidence.md`.
 
 ## Other checks an auditor should see
 
-- `npm test`: 68 offline tests pass (1 live read-only test skipped by default)
+- `npm test`: 71 offline tests pass (1 live read-only test skipped by default)
   and 28 contract tests.
 - `npm run e2e`: full testnet flow, replay rejection and simulation-only
   negative checks. Evidence lands in `docs/evidence.md`.

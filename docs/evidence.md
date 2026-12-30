@@ -30,7 +30,13 @@ All entries are Stellar testnet only. Testnet USDC has no value. Never record a 
 - Negative check (simulation only, no fee): on fresh lease #2 (create tx `2cb6e7f41069b1cb349b378b44c51433637d01dd204040e713ca0912317549cf`), `issue_token Sync` with `days = 1` returned `InvalidDays`.
 - Balances: operator `17.00 → 24.00` USDC (+7.00); demo customer `36.00 → 29.00` USDC (−7.00); contract USDC 0.00.
 - Read-only live check: `MWANGA_LIVE_TESTNET=1 npx vitest run packages/sdk/src/__tests__/contracts.live.test.ts` passed against this contract and matched lease #1, its three token records (including seq 2 sync `297109242`, value 999), config, and tx hashes in this file.
-- Limits: the simulator is simulated hardware using the official OpenPAYGO decoder, not a hardware test. The contract does not verify token digits. The app still has no 999 issue path. The hosted app was not redeployed in this step and still runs against the previous contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B`. Testnet only; testnet USDC has no value.
+- Limits: the simulator is simulated hardware using the official OpenPAYGO decoder, not a hardware test. The contract does not verify token digits. The app has a guarded 999 issue action in `/operator` that needs the operator key and appears only when `supportsCounterSync` is true and the lease is active. Testnet only; testnet USDC has no value.
+
+### Hosted deployment (2026-12-30)
+
+- Railway deployment `af7a82b6-4578-49d0-9520-f0d5bd8f0633` (created `2026-12-30T11:23:36Z`) reached `SUCCESS` at https://mwanga.up.railway.app. It was deployed from the local folder and includes the 999 counter-sync issue action in `/operator`.
+- `GET /api/health` returned HTTP 200 with `ok: true`, `lowFunds: false`, `errors: []`, `db.ok: true`, and contract `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` with `paused: false` and `matchesAsset: true`. Startup cleared the old-contract rows, so the watcher showed `checked: 0` and backup health showed `starting`.
+- `GET /status` returned HTTP 200 and showed the Contract, Payment watcher and Backups panels with OK marks. The 999 action is hidden when `supportsCounterSync` is false. Testnet only; testnet USDC has no value.
 
 ## 2026-12-26 — Previous deployment: contract redeployed with index cap and view TTL
 

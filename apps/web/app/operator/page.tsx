@@ -14,6 +14,7 @@ export default function OperatorPage() {
     <OperatorConsole
       demoCustomer={deployment.demoCustomer}
       assetLabel={deployment.asset.label}
+      supportsCounterSync={deployment.supportsCounterSync}
     />
   );
 }

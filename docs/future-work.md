@@ -6,8 +6,9 @@ token rules, the asset or the mainnet scope. Items with a blocker need a maintai
 ## Counter-sync token (999)
 
 Status: built and deployed on testnet on 2026-12-30. Contract source, SDK and simulator
-support it. Local Node/C decoder tests and a fresh testnet 999 flow pass. The app has
-no issue path for it.
+support it. Local Node/C decoder tests and a fresh testnet 999 flow pass. The app has a
+guarded 999 issue action in `/operator` (operator key required; shown only when
+`supportsCounterSync` is true and the lease is active).
 
 A real device can drift out of count sync. The OpenPAYGO value `999` (counter sync) fixes
 the device count. What is built:
@@ -21,8 +22,8 @@ the device count. What is built:
   both directions. The tested C device example accepts 999 and raises a lower count; it
   does not lower a device count that is ahead. See `docs/hardware-adapter.md`.
 
-Still needed if operators want this action in the UI: add a 999 issue path to the app.
-The app has no 999 issue path today.
+The `/operator` console now includes the guarded 999 issue action. The action is hidden
+when `supportsCounterSync` is false.
 
 ## SMS or offline token delivery
 

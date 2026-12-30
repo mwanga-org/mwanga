@@ -11,6 +11,7 @@ export const MAX_TOKEN_VALUE = 999_999_999;
 export const MIN_TOKEN_DAYS = 1;
 export const MAX_TOKEN_DAYS = constants.MAX_ACTIVATION_VALUE;
 export const OWNERSHIP_VALUE = constants.PAYG_DISABLE_VALUE;
+export const COUNTER_SYNC_VALUE = constants.COUNTER_SYNC_VALUE;
 
 export type IssueBlockReason =
   | "inactive"

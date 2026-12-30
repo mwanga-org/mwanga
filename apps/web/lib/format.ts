@@ -67,7 +67,9 @@ export function tokenTypeLabel(type: number | null | undefined): string {
 }
 
 export function tokenKindLabel(kind: string): string {
-  return kind === "ownership" ? "Ownership (998)" : "Days";
+  if (kind === "ownership") return "Ownership (998)";
+  if (kind === "sync") return "Counter sync (999)";
+  return "Days";
 }
 
 export function statusMessage(status: string, leaseId: string | number): string {
