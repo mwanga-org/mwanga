@@ -54,6 +54,7 @@ export function parseDeployment(raw: unknown): Deployment {
     rpcUrl: requireString(value.rpcUrl, "rpcUrl"),
     horizonUrl: requireString(value.horizonUrl, "horizonUrl"),
     contract,
+    supportsCounterSync: value.supportsCounterSync === true,
     owner,
     operator,
     demoCustomer,

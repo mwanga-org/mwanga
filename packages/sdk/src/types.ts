@@ -1,4 +1,4 @@
-export type TokenKind = "days" | "ownership";
+export type TokenKind = "days" | "ownership" | "sync";
 
 export type Status = "active" | "owned" | "cancelled";
 
@@ -23,6 +23,7 @@ export interface Deployment {
   rpcUrl: string;
   horizonUrl: string;
   contract: string;
+  supportsCounterSync: boolean;
   owner: string;
   operator: string;
   demoCustomer: string;

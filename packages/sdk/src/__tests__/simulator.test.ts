@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { constants } from "openpayg-token-node";
-import { generateDaysToken, generateOwnershipToken } from "../token";
+import {
+  generateCounterSyncToken,
+  generateDaysToken,
+  generateOwnershipToken,
+} from "../token";
 import { createSimulator, enterToken, simulatorView } from "../simulator";
 import type { DeviceTokenConfig } from "../types";
 
@@ -106,6 +110,23 @@ describe("simulator wrapper", () => {
     expect(locked).toEqual({ value: null, count: null, type: null });
     expect(simulatorView(meter, locked).result).toBe("invalid");
     expect(meter.count).toBe(0);
+  });
+
+  it("accepts a 999 counter-sync token and changes only the count", () => {
+    const meter = createSimulator({ ...fixtureDevice, startCount: 10 });
+    const sync = generateCounterSyncToken(fixtureDevice, 4);
+    const result = enterToken(meter, sync.token);
+    expect(result).toEqual({
+      value: constants.COUNTER_SYNC_VALUE,
+      count: 5,
+      type: constants.TOKEN_TYPE_SET_TIME,
+    });
+    const view = simulatorView(meter, result);
+    expect(view.result).toBe("accepted");
+    expect(view.count).toBe(5);
+    expect(view.lastCount).toBe(5);
+    expect(view.paygEnabled).toBe(true);
+    expect(view.daysLeft).toBe(0);
   });
 
   it("rejects a token from a different device key", () => {

@@ -11,8 +11,9 @@ describe("deployment addresses", () => {
     expect(getDeployment()).toEqual(deployment);
     expect(deployment.network).toBe("testnet");
     expect(deployment.contract).toBe(
-      "CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B",
+      "CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2",
     );
+    expect(deployment.supportsCounterSync).toBe(true);
     expect(deployment.owner).toBe(raw.owner);
     expect(deployment.operator).toBe(raw.operator);
     expect(deployment.demoCustomer).toBe(raw.demoCustomer);
@@ -26,7 +27,7 @@ describe("deployment addresses", () => {
       totalDays: 14,
       startCount: 0,
     });
-    expect(deployment.deployedAtLedger).toBe(6456473);
+    expect(deployment.deployedAtLedger).toBe(6520781);
   });
 
   it("rejects a malformed deployment", () => {

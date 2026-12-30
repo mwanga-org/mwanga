@@ -15,9 +15,9 @@ use crate::events::{
 };
 use crate::rules::{
     is_valid_days_count, is_valid_device_hash, is_valid_next_count, is_valid_ownership_count,
-    is_valid_price, is_valid_start_count, is_valid_total_days, payment_amount,
+    is_valid_price, is_valid_start_count, is_valid_sync_count, is_valid_total_days, payment_amount,
     MAX_DAYS_PER_PAYMENT, MAX_INDEX_ENTRIES, MAX_TOKEN_DAYS, MAX_TOKEN_VALUE, MIN_DAYS_PER_PAYMENT,
-    MIN_TOKEN_DAYS, OWNERSHIP_VALUE, TTL_EXTEND_TO, TTL_THRESHOLD,
+    MIN_TOKEN_DAYS, OWNERSHIP_VALUE, SYNC_VALUE, TTL_EXTEND_TO, TTL_THRESHOLD,
 };
 use crate::types::{Config, DataKey, Lease, Status, TokenKind, TokenRecord};
 
@@ -252,6 +252,15 @@ impl MwangaLease {
                 }
                 lease.status = Status::Owned;
                 OWNERSHIP_VALUE
+            }
+            TokenKind::Sync => {
+                if days != 0 {
+                    return Err(Error::InvalidDays);
+                }
+                if !is_valid_sync_count(count) {
+                    return Err(Error::InvalidTokenCount);
+                }
+                SYNC_VALUE
             }
         };
 

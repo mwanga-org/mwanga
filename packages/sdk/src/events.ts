@@ -121,7 +121,7 @@ function enumName(value: unknown): string {
 
 function tokenKind(value: unknown): TokenKind {
   const name = enumName(value).toLowerCase();
-  if (name === "days" || name === "ownership") return name;
+  if (name === "days" || name === "ownership" || name === "sync") return name;
   throw new Error("Unknown token kind in event");
 }
 

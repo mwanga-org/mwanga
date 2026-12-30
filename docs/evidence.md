@@ -2,7 +2,37 @@
 
 All entries are Stellar testnet only. Testnet USDC has no value. Never record a secret, device key or signed XDR in this file.
 
-## 2026-12-26 — Current deployment: contract redeployed with index cap and view TTL
+## 2026-12-30 — Current deployment: contract redeployed with TokenKind::Sync (999)
+
+- Contract ID: `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2`
+- Stellar Expert: https://stellar.expert/explorer/testnet/contract/CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2
+- WASM: `mwanga-lease` built with Stellar CLI `30.0.1` and `soroban-sdk 30.0.0`; SHA-256 `c476e00a38d66fbc440da658dc664b2ada779a84daaff87def28a09fd9b174b7` (15,321 bytes; 13 exported functions).
+- Upload WASM tx: `e27f02ac28896cbc9eafa74b8ef19602f6159acfeba3e4740b190bba3a11e8ff` (ledger `6520780`, `2026-12-30T10:46:02Z`).
+  - https://stellar.expert/explorer/testnet/tx/e27f02ac28896cbc9eafa74b8ef19602f6159acfeba3e4740b190bba3a11e8ff
+- Deploy tx: `874ff8de645868f8081e16d9b0ba0b476b95225ab45c162e881383fdd86f2d17` (ledger `6520781`, `2026-12-30T10:46:07Z`).
+  - https://stellar.expert/explorer/testnet/tx/874ff8de645868f8081e16d9b0ba0b476b95225ab45c162e881383fdd86f2d17
+- Constructor: `__constructor(owner, usdc)` with owner `GAUBRHRMA2OTS2SL2IVHJXFA5KHUZNXHCWMLOXDUP3Y7SWFRW7XGDTVT` and USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`.
+- Config read back: owner matches, USDC matches asset SAC, `paused = false`. `stellar contract info interface` on the deployed contract shows `TokenKind { Days, Ownership, Sync }`. Fetched deployed WASM SHA-256 matches the source build: `c476e00a38d66fbc440da658dc664b2ada779a84daaff87def28a09fd9b174b7`. `deployments/testnet.json` now points to this contract, `deployedAtLedger: 6520781`, and `supportsCounterSync: true`.
+- Fresh testnet 999 flow on this contract (lease `#1`, fresh device serial `MWANGA-999-1798627714223-BFF67B`, `device_hash` `4d4ffa83ed818f215011cc81215f4372044669887d0afd2f5a0b854fe869266a`; device key never printed or stored in this file):
+
+| Step | Tx hash | Result / proves |
+|---|---|---|
+| `create_lease` | `22e583c409da9d64f000084de2e4c0b7e9d94e89f06dc47c2e79441498026d13` | Lease #1 Active; 14 days at 0.50 USDC/day; start_count 0 |
+| `pay` 7 days | `37ac123d90304f9d4572574d09858be8c74a3745546d3e300af71ba903ca0d55` | Customer −3.50 USDC; operator +3.50 USDC; paid_days 7; contract USDC 0 |
+| `issue_token` Days 7 | `8287a6f5b630b365d55706fd9e7d2bd1832e20ca6b575ca411dc3a21baf71a40` | seq 1; token `430993250`; count 2; value 7 |
+| `issue_token` Sync 999 | `69724bad3a27c553bc572607ba8386ac36c0ae254888934a096fd0b1efe7a2b4` | seq 2; token `297109242`; count 3; value 999; paid_days 7; token_days 7; last_token_count 3; status Active |
+| `pay` 7 days | `7d4effe4b0ce2bda4e227111fd2ab19d65d80b3591ef87fa5c614f0cdd3befa2` | Customer −3.50 USDC; operator +3.50 USDC; paid_days 14; contract USDC 0 |
+| `issue_token` Days 7 (after sync) | `f0103c52aa340e7c7e91023d172cdf7f2436faee8a10ba97f56c4f5ba57dc00e` | seq 3; token `285988250`; count 4; value 7; next count accepted after sync |
+
+- Tx links: https://stellar.expert/explorer/testnet/tx/22e583c409da9d64f000084de2e4c0b7e9d94e89f06dc47c2e79441498026d13 ; https://stellar.expert/explorer/testnet/tx/37ac123d90304f9d4572574d09858be8c74a3745546d3e300af71ba903ca0d55 ; https://stellar.expert/explorer/testnet/tx/8287a6f5b630b365d55706fd9e7d2bd1832e20ca6b575ca411dc3a21baf71a40 ; https://stellar.expert/explorer/testnet/tx/69724bad3a27c553bc572607ba8386ac36c0ae254888934a096fd0b1efe7a2b4 ; https://stellar.expert/explorer/testnet/tx/7d4effe4b0ce2bda4e227111fd2ab19d65d80b3591ef87fa5c614f0cdd3befa2 ; https://stellar.expert/explorer/testnet/tx/f0103c52aa340e7c7e91023d172cdf7f2436faee8a10ba97f56c4f5ba57dc00e
+- On-chain record for lease #1 seq 2: kind `sync`, value `999`, count 3, token `297109242`. Final lease #1 state: Active; paid_days 14; token_days 14; last_token_count 4; token_seq 3; records: seq 1 days `430993250` count 2, seq 2 sync `297109242` count 3, seq 3 days `285988250` count 4.
+- Simulator on lease #1: entered `430993250` (value 7, count 2, PAYGo on, ~7 days left); entered `297109242` (value 999, count 3, type 1, accepted; daysLeft stayed 7.00 and PAYGo stayed on); entered `285988250` (value 7, count 4, accepted; daysLeft ~14). A second simulator started at count 10 accepted `297109242` and moved to count 3 with no days added.
+- Negative check (simulation only, no fee): on fresh lease #2 (create tx `2cb6e7f41069b1cb349b378b44c51433637d01dd204040e713ca0912317549cf`), `issue_token Sync` with `days = 1` returned `InvalidDays`.
+- Balances: operator `17.00 → 24.00` USDC (+7.00); demo customer `36.00 → 29.00` USDC (−7.00); contract USDC 0.00.
+- Read-only live check: `MWANGA_LIVE_TESTNET=1 npx vitest run packages/sdk/src/__tests__/contracts.live.test.ts` passed against this contract and matched lease #1, its three token records (including seq 2 sync `297109242`, value 999), config, and tx hashes in this file.
+- Limits: the simulator is simulated hardware using the official OpenPAYGO decoder, not a hardware test. The contract does not verify token digits. The app still has no 999 issue path. The hosted app was not redeployed in this step and still runs against the previous contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B`. Testnet only; testnet USDC has no value.
+
+## 2026-12-26 — Previous deployment: contract redeployed with index cap and view TTL
 
 - Contract ID: `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B`
 - Stellar Expert: https://stellar.expert/explorer/testnet/contract/CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B
@@ -1763,6 +1793,14 @@ Lease #3: 14 days at 0.50 USDC/day (5,000,000 raw/day), start_count 0, total pai
 - Second run with the public fixture key (`a29ab82edc5fbbc41ec9530f6dac86b1`, starting code `123456789`, start count 0): golden fixtures `016609796` (value 7, count 2), `490583792` (value 3, count 4) and `129635787` (value 998, count 5) were accepted, and replay of `016609796` returned `-2`.
 - What this proves: an independent official OpenPAYGO C device decoder accepts the same Mwanga testnet lease tokens as the Node `Meter` and the simulator.
 - What this does not prove: no physical hardware, MCU firmware build, keypad, display, secure key storage, power loss, waiting period on hardware or radio link was tested. The C example is a desktop device-logic simulation, not hardware. S1 counter-sync 999 is still not built. Testnet only; testnet USDC has no value.
+
+## 2026-12-30 — Counter-sync 999 source build and decoder check (local only)
+
+- Contract source adds `TokenKind::Sync` (999); SDK and simulator support it, and the app has no 999 issue path. 28 contract tests pass, 68 vitest tests pass (1 live test skipped), `npm run verify-tokens` passes, and the source WASM builds with SHA-256 `c476e00a38d66fbc440da658dc664b2ada779a84daaff87def28a09fd9b174b7`.
+- Deployed testnet contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` was unchanged at that time (fetched WASM SHA-256 `8836e9e18b4c77a203e3078d36e88c49bc556adf2e0dc2c9ee943017ae291ad6`). It has no `TokenKind::Sync`. No testnet 999 transaction was sent in that local check. The later redeploy is recorded at the top of this file.
+- SDK tokens from the public fixture key (`a29ab82e...`, starting code `123456789`, server count 4): `343571788` (value 999, count 5) and `682637796` (value 7, count 6). Node `Meter` at start count 10 accepted `343571788`, set count 5, then accepted `682637796` (value 7, count 6). At start count 0 it set count 5 and added no days.
+- C decoder at commit `7982cc7` with the same public fixture key: start count 2 accepted `343571788` (value 999, count 5, max count 5, green LED 3) and then `682637796` (value 7, count 6, max count 6, 604800 s left). Start count 10 accepted `343571788` with count 5 but kept max count 10, and `682637796` returned -2. This is a decoder test, not hardware.
+- No physical device was connected on 2026-12-30. The real hardware test is still not run. Testnet only; testnet USDC has no value.
 
 ## 2026-12-29 — Hosted backup scheduler (local production build check)
 

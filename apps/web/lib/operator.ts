@@ -1,4 +1,15 @@
-import { Address, Keypair, rpc, scValToNative, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
+import {
+  Address,
+  BASE_FEE,
+  Contract,
+  Horizon,
+  Keypair,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  StrKey,
+  TransactionBuilder,
+} from "@stellar/stellar-sdk";
 import type { Transaction, xdr } from "@stellar/stellar-sdk";
 import {
   ContractCallError,
@@ -227,6 +238,59 @@ export async function readTokensWithRetry(
     }
   }
   throw new HttpError(502, "rpc_error", "could not read tokens from testnet. Try again.");
+}
+
+export async function operatorRefundUsdc(to: string, amount7: bigint): Promise<{ txHash: string }> {
+  if (amount7 <= 0n) {
+    throw new HttpError(400, "bad_input", "refund amount must be more than 0");
+  }
+  if (!StrKey.isValidEd25519PublicKey(to)) {
+    throw new HttpError(400, "bad_input", "refund destination is not a valid Stellar address");
+  }
+  const operator = getOperatorKeypair();
+  const deployment = getDeployment();
+  const server = getRpcServer();
+  const horizon = new Horizon.Server(deployment.horizonUrl);
+  let account: Awaited<ReturnType<Horizon.Server["loadAccount"]>>;
+  try {
+    account = await horizon.loadAccount(operator.publicKey());
+  } catch {
+    throw new HttpError(502, "rpc_error", "could not read the operator account. Try again.");
+  }
+  const sac = new Contract(deployment.asset.sac);
+  let tx: Transaction;
+  try {
+    tx = new TransactionBuilder(account, {
+      fee: BASE_FEE,
+      networkPassphrase: deployment.networkPassphrase,
+    })
+      .addOperation(
+        sac.call(
+          "transfer",
+          new Address(operator.publicKey()).toScVal(),
+          new Address(to).toScVal(),
+          nativeToScVal(amount7, { type: "i128" }),
+        ),
+      )
+      .setTimeout(180)
+      .build();
+  } catch {
+    throw new HttpError(500, "issue_failed", "could not build the refund transaction");
+  }
+  let sim: Awaited<ReturnType<rpc.Server["simulateTransaction"]>>;
+  try {
+    sim = await server.simulateTransaction(tx);
+  } catch {
+    throw new HttpError(502, "rpc_error", "could not simulate the refund. Try again.");
+  }
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new HttpError(409, "low_funds", "operator USDC balance is too low for this refund");
+  }
+  const minResourceFee = BigInt(sim.minResourceFee);
+  sim.transactionData.setResourceFee(minResourceFee + minResourceFee / 2n + 100_000n);
+  const assembled = rpc.assembleTransaction(tx, sim).build();
+  const submitted = await submitSigned(assembled, operator);
+  return { txHash: submitted.hash };
 }
 
 export function leaseToDto(lease: Lease): LeaseDto {

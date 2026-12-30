@@ -207,11 +207,14 @@ export function SimulatorPanel({ leaseId }: { leaseId: number }) {
               </p>
             ) : accepted ? (
               <div className="banner banner-ok">
-                <strong>Token accepted.</strong> Value {view.value} ({tokenTypeLabel(view.type)}),
-                count {view.count}.{" "}
+                <strong>Token accepted.</strong> Value {view.value} (
+                {view.value === 999 ? "Counter sync" : tokenTypeLabel(view.type)}), count{" "}
+                {view.count}.{" "}
                 {view.value === 998
                   ? "PAYGo is now disabled."
-                  : `${view.daysLeft.toFixed(2)} days on the device.`}
+                  : view.value === 999
+                    ? "Counter synced. Days on the device are unchanged."
+                    : `${view.daysLeft.toFixed(2)} days on the device.`}
               </div>
             ) : used ? (
               <div className="banner banner-warn">

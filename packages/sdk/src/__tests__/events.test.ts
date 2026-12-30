@@ -138,6 +138,35 @@ describe("lease event decoder", () => {
     expect(events[5]).toMatchObject({ type: "paused_changed", paused: true });
   });
 
+  it("decodes a sync token event", () => {
+    const records: LeaseEventRecord[] = [
+      record(
+        "token_issued",
+        mapVal({
+          lease_id: nativeToScVal(1n, { type: "u64" }),
+          seq: nativeToScVal(2, { type: "u32" }),
+          kind: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Sync")]),
+          value: nativeToScVal(999, { type: "u32" }),
+          count: nativeToScVal(3, { type: "u32" }),
+          token: nativeToScVal(74_712_788, { type: "u32" }),
+        }),
+      ),
+    ];
+    expect(decodeLeaseEvents(records)).toEqual([
+      {
+        type: "token_issued",
+        txHash: "tx-hash",
+        ledger: 6392344,
+        leaseId: 1,
+        seq: 2,
+        kind: "sync",
+        value: 999,
+        count: 3,
+        token: "074712788",
+      },
+    ]);
+  });
+
   it("filters other contracts and ignores unknown event names", () => {
     const records: LeaseEventRecord[] = [
       record(

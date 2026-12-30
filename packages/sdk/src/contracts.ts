@@ -170,7 +170,7 @@ function decodeStatus(value: unknown): Status {
 
 function decodeTokenKind(value: unknown): TokenKind {
   const name = enumName(value).toLowerCase();
-  if (name === "days" || name === "ownership") return name;
+  if (name === "days" || name === "ownership" || name === "sync") return name;
   throw new Error("Invalid token kind from contract");
 }
 
@@ -327,10 +327,12 @@ export class MwangaLeaseClient {
     if (!Number.isInteger(tokenNumber) || tokenNumber < 0 || tokenNumber > 999_999_999) {
       throw new Error("Token must be an integer between 0 and 999999999");
     }
+    const kindName =
+      params.kind === "days" ? "Days" : params.kind === "ownership" ? "Ownership" : "Sync";
     return this.buildTransaction(source, "issue_token", [
       address(source),
       u64(leaseId),
-      enumValue(params.kind === "days" ? "Days" : "Ownership"),
+      enumValue(kindName),
       u32(params.days),
       u32(params.count),
       u32(tokenNumber),

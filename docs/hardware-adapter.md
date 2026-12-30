@@ -13,7 +13,7 @@ the first real hardware test.
 |---|---|---|
 | Official Node `Meter` (`openpayg-token-node@1.0.0`) | npm dependency | Used by the simulator. Accepts days and 998 tokens, replay returns `value = -2`. 80/80 official vectors pass. |
 | Official Python `openpaygo 0.8.1` | pip package | Cross-check in `docs/interop.md`: Node tokens decode in Python and Python tokens decode in Node. |
-| Official C device implementation | `https://github.com/EnAccess/OpenPAYGO-HW` at commit `7982cc76db5feed073cbcd496cb8f520be83789b`, `examples/neutral_example_implentation`, built with `gcc` | Tested on 2026-12-29 with testnet lease #22 tokens. See below. |
+| Official C device implementation | `https://github.com/EnAccess/OpenPAYGO-HW` at commit `7982cc76db5feed073cbcd496cb8f520be83789b`, `examples/neutral_example_implentation`, built with `gcc` | Tested on 2026-12-29 with testnet lease #22 tokens and on 2026-12-30 with 999 counter-sync tokens. See below. |
 
 ### C device implementation test (2026-12-29)
 
@@ -70,16 +70,45 @@ device-logic simulation, not hardware. Do not claim hardware support.
    A valid 998 token disables PAYGo for good.
 5. **Keep the server in sync.** The lease and token records stay on-chain. The
    payment watcher issues tokens for paid credit, including direct wallet
-   payments. If the device missed tokens, the contract and app need a
-   counter-sync path before a 999 token can be used.
+   payments. If the device missed tokens or drifted out of count sync, the
+   deployed contract has a 999 counter-sync path (`TokenKind::Sync`).
 
 ## Counter-sync token (999)
 
-Not built in Mwanga. The C device and the OpenPAYGO libraries support value
-999 (counter sync), but the Mwanga contract has no `TokenKind::Sync` and the
-SDK has no 999 issuance. Do not send 999 tokens to a Mwanga lease. Adding it
-needs a contract change, redeploy, tests and fresh testnet evidence; see
-`docs/future-work.md`.
+Built in the contract source, SDK and simulator, and tested with the
+official Node `Meter` and the C device implementation. The current testnet
+contract `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` was deployed
+on 2026-12-30 with `TokenKind::Sync`. `deployments/testnet.json` has
+`supportsCounterSync: true`. Fresh testnet 999 evidence is in `docs/evidence.md`.
+
+- **Contract:** `TokenKind::Sync`, value 999, `days == 0`, odd count (Set Time
+  mode), next count `last + 1` or `+ 2`, operator only, Active lease. It changes
+  only `last_token_count` and `token_seq` and stores a token record. It does not
+  change `token_days`, `paid_days` or status.
+- **SDK:** `generateCounterSyncToken(device, currentCount)` uses the
+  `openpayg-token-node` constants `COUNTER_SYNC_VALUE` and `TOKEN_TYPE_SET_TIME`.
+- **Simulator:** the official Node `Meter` accepts 999 and sets its count to the
+  token count. It adds no days and does not change PAYGo state. A repeated 999
+  token is accepted again and keeps the same count (the official libraries allow
+  this for 999).
+
+### C decoder test for 999 (2026-12-30)
+
+Built at commit `7982cc7` with the public fixture key (`a29ab82e...`, starting
+code `123456789`). Temporary source copies set the device count to `2` and `10`.
+Test tokens were generated with the pinned Node library from device count 4:
+`343571788` (value 999, count 5) and then `682637796` (value 7, count 6).
+
+| Device start count | Entered token | C device result | Meaning |
+|---|---|---|---|
+| 2 (behind the server) | `343571788` | value 999, count 5, max count 5, green LED 3, time unchanged | Count moved to 5. Next token `682637796` accepted: value 7, count 6, max count 6, 604800 s left. |
+| 10 (ahead of the server) | `343571788` | value 999, count 5, max count stays 10, green LED 3 | The C example accepts 999 but does not lower a max count that is ahead. Next token `682637796` returns -2. |
+
+Node `Meter` results: at start count 10, `343571788` sets count 5 and
+`682637796` is accepted (value 7, count 6). At start count 0, `343571788` sets
+count 5 and adds no days. So the simulator can resync a device that is ahead or
+behind; the tested C example only raises the count when the device is behind.
+That is a limit of the C example, not a hardware result.
 
 ## Adapter interface (target)
 
@@ -160,7 +189,7 @@ current app cannot import or show a device key, so step 4 is manual.
   998 and count 5.
 - Stop if the device rejects a valid token, shows the wrong days or count, or
   adds days on replay. Check the key, starting code and count.
-- Do not send a 999 counter-sync token. Mwanga does not support it.
+- Send a 999 counter-sync token only to fix a device count drift. The deployed contract accepts it as a sync token.
 - If any step fails or is skipped, record that result and do not claim hardware
   support.
 

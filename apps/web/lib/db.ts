@@ -41,6 +41,21 @@ export interface DemoRunRow {
   error: string | null;
 }
 
+export type DisputeStatus = "open" | "processing" | "refunded" | "rejected";
+
+export interface DisputeRow {
+  id: number;
+  lease_id: number;
+  customer: string;
+  reason: string;
+  status: DisputeStatus;
+  note: string;
+  refund_amount7: string;
+  refund_tx_hash: string | null;
+  opened_at: number;
+  resolved_at: number | null;
+}
+
 export type DemoClaimResult =
   | { ok: true; runId: number }
   | { ok: false; reason: "busy" }
@@ -106,6 +121,20 @@ CREATE TABLE IF NOT EXISTS kv (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS disputes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lease_id INTEGER NOT NULL,
+  customer TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','processing','refunded','rejected')),
+  note TEXT NOT NULL DEFAULT '',
+  refund_amount7 TEXT NOT NULL DEFAULT '0',
+  refund_tx_hash TEXT,
+  opened_at INTEGER NOT NULL,
+  resolved_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_disputes_lease ON disputes(lease_id, opened_at DESC);
 `;
 
 let database: DatabaseSync | null = null;
@@ -119,7 +148,7 @@ function ensureContractData(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     db.exec(
-      "DELETE FROM devices; DELETE FROM leases; DELETE FROM demo_runs; DELETE FROM demo_ip_runs; DELETE FROM lease_locks; DELETE FROM kv WHERE key <> 'schema_version';",
+      "DELETE FROM disputes; DELETE FROM devices; DELETE FROM leases; DELETE FROM demo_runs; DELETE FROM demo_ip_runs; DELETE FROM lease_locks; DELETE FROM kv WHERE key <> 'schema_version';",
     );
     db.prepare(
       "INSERT INTO kv (key, value) VALUES ('contract_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -510,6 +539,89 @@ export function getLatestDeviceTelemetry(deviceId: string): TelemetryRow | null 
     paygEnabled: Boolean(row.payg_enabled),
     lastCount: row.last_count,
   };
+}
+
+export function insertDispute(params: {
+  leaseId: number;
+  customer: string;
+  reason: string;
+  openedAt: number;
+}): DisputeRow {
+  const result = getDb()
+    .prepare("INSERT INTO disputes (lease_id, customer, reason, opened_at) VALUES (?, ?, ?, ?)")
+    .run(params.leaseId, params.customer, params.reason, params.openedAt);
+  const row = getDisputeRow(Number(result.lastInsertRowid));
+  if (!row) throw new Error("dispute not found after insert");
+  return row;
+}
+
+export function getDisputeRow(id: number): DisputeRow | null {
+  const row = getDb().prepare("SELECT * FROM disputes WHERE id = ?").get(id);
+  return row ? (row as unknown as DisputeRow) : null;
+}
+
+export function listDisputeRows(limit = 100, leaseId?: number): DisputeRow[] {
+  const capped = Math.min(Math.max(1, Math.floor(limit)), 200);
+  if (leaseId !== undefined) {
+    return getDb()
+      .prepare("SELECT * FROM disputes WHERE lease_id = ? ORDER BY id DESC LIMIT ?")
+      .all(leaseId, capped) as unknown as DisputeRow[];
+  }
+  return getDb()
+    .prepare("SELECT * FROM disputes ORDER BY id DESC LIMIT ?")
+    .all(capped) as unknown as DisputeRow[];
+}
+
+export function claimDispute(id: number): boolean {
+  const result = getDb()
+    .prepare("UPDATE disputes SET status = 'processing' WHERE id = ? AND status = 'open'")
+    .run(id);
+  return Number(result.changes) === 1;
+}
+
+export function releaseDisputeClaim(id: number): void {
+  getDb()
+    .prepare("UPDATE disputes SET status = 'open' WHERE id = ? AND status = 'processing'")
+    .run(id);
+}
+
+export function closeDispute(params: {
+  id: number;
+  status: "refunded" | "rejected";
+  note: string;
+  refundAmount7: string;
+  refundTxHash: string | null;
+  resolvedAt: number;
+}): DisputeRow | null {
+  const result = getDb()
+    .prepare(
+      "UPDATE disputes SET status = ?, note = ?, refund_amount7 = ?, refund_tx_hash = ?, resolved_at = ? WHERE id = ? AND status = 'processing'",
+    )
+    .run(
+      params.status,
+      params.note,
+      params.refundAmount7,
+      params.refundTxHash,
+      params.resolvedAt,
+      params.id,
+    );
+  if (Number(result.changes) !== 1) return null;
+  return getDisputeRow(params.id);
+}
+
+export function refundedTotalForLease(leaseId: number): bigint {
+  const rows = getDb()
+    .prepare("SELECT refund_amount7 FROM disputes WHERE lease_id = ? AND status IN ('processing','refunded')")
+    .all(leaseId) as unknown as Array<{ refund_amount7: string }>;
+  let total = 0n;
+  for (const row of rows) {
+    try {
+      total += BigInt(row.refund_amount7);
+    } catch {
+      // Ignore a malformed row.
+    }
+  }
+  return total;
 }
 
 export function checkDbWritable(): { ok: boolean; error?: string } {

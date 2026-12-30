@@ -1,6 +1,6 @@
 import type { SimulatorView } from "@mwanga/sdk/types";
 
-export type TokenKindDto = "days" | "ownership";
+export type TokenKindDto = "days" | "ownership" | "sync";
 export type LeaseStatusDto = "active" | "owned" | "cancelled";
 
 export interface LeaseDto {
@@ -112,6 +112,25 @@ export interface IssueResponseDto {
   count: number;
   token: string;
   txHash: string;
+}
+
+export type DisputeStatusDto = "open" | "processing" | "refunded" | "rejected";
+
+export interface DisputeDto {
+  id: number;
+  leaseId: number;
+  customer: string;
+  reason: string;
+  status: DisputeStatusDto;
+  note: string;
+  refundAmount7: string;
+  refundTxHash: string | null;
+  openedAt: number;
+  resolvedAt: number | null;
+}
+
+export interface DisputeListResponseDto {
+  disputes: DisputeDto[];
 }
 
 export interface WatcherLastRunDto {

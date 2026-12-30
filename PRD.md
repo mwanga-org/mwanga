@@ -114,7 +114,7 @@ These works show value moving on Stellar and turning into OpenPAYGO tokens. Mwan
 
 | # | Feature | Notes |
 |---|---|---|
-| S1 | **Counter-sync token (999)** | Operator can issue the OpenPAYGO counter-sync token (value 999) when a device missed tokens. Contract: new `TokenKind::Sync`, odd count, no day credit. |
+| S1 | **Counter-sync token (999)** | Built in source (contract, SDK, simulator) and deployed on testnet 2026-12-30. SDK can generate the OpenPAYGO counter-sync token (value 999) when a device drifted out of count sync. Contract: `TokenKind::Sync`, odd count, no day credit. No app issue path. |
 | S2 | **Payment watcher** | A small worker watches `payment_recorded` events and issues the token for payments made outside the pay page (for example from a wallet CLI). |
 | S3 | **Operator portfolio view** | Collection rate, overdue days, active vs owned leases, tokens issued per day. |
 | S4 | **Hardware adapter notes** | A short guide and test vectors for firmware teams. No physical hardware scope. |

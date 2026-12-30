@@ -11,6 +11,7 @@ import {
 } from "openpayg-token-node";
 import {
   deviceHash,
+  generateCounterSyncToken,
   generateDaysToken,
   generateOwnershipToken,
   isNineDigitToken,
@@ -200,6 +201,14 @@ describe("token wrapper", () => {
     });
     expect(meter.paygEnabled).toBe(true);
     expect(meter.count).toBe(11);
+  });
+
+  it("generates a 999 counter-sync token with an odd next count", () => {
+    const sync = generateCounterSyncToken(fixtureDevice, 4);
+    expect(sync).toEqual({ token: "343571788", count: 5 });
+    expect(sync.count % 2).toBe(1);
+    expect(isNineDigitToken(sync.token)).toBe(true);
+    expect(() => generateCounterSyncToken(fixtureDevice, -1)).toThrow();
   });
 
   it("generates the golden fixtures and the golden simulator accepts them", () => {

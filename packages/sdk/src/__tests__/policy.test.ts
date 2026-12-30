@@ -88,10 +88,12 @@ describe("policy helpers", () => {
     expect(expectedNextCounts(7)).toEqual({ days: 8, ownership: 9 });
     expect(isValidNextCount(0, 2, "days")).toBe(true);
     expect(isValidNextCount(0, 1, "ownership")).toBe(true);
+    expect(isValidNextCount(0, 1, "sync")).toBe(true);
     expect(isValidNextCount(0, 1, "days")).toBe(false);
     expect(isValidNextCount(0, 3, "days")).toBe(false);
     expect(isValidNextCount(4, 5, "ownership")).toBe(true);
     expect(isValidNextCount(4, 6, "ownership")).toBe(false);
+    expect(isValidNextCount(4, 6, "sync")).toBe(false);
     expect(() => expectedNextCounts(-1)).toThrow();
   });
 

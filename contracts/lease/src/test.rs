@@ -11,9 +11,9 @@ use crate::events::{
 };
 use crate::rules::{
     is_valid_days_count, is_valid_device_hash, is_valid_next_count, is_valid_ownership_count,
-    is_valid_price, is_valid_start_count, is_valid_total_days, payment_amount,
+    is_valid_price, is_valid_start_count, is_valid_sync_count, is_valid_total_days, payment_amount,
     MAX_DAYS_PER_PAYMENT, MAX_INDEX_ENTRIES, MAX_PRICE_PER_DAY7, MAX_START_COUNT, MAX_TOKEN_DAYS,
-    MAX_TOKEN_VALUE, MIN_PRICE_PER_DAY7, OWNERSHIP_VALUE, TTL_EXTEND_TO,
+    MAX_TOKEN_VALUE, MIN_PRICE_PER_DAY7, OWNERSHIP_VALUE, SYNC_VALUE, TTL_EXTEND_TO,
 };
 use crate::types::{Config, DataKey, Lease, Status, TokenKind, TokenRecord};
 use crate::{MwangaLease, MwangaLeaseClient};
@@ -937,6 +937,76 @@ fn counter_sequences_from_start_0_1_2() {
 }
 
 #[test]
+fn issue_sync_token_fixes_count_without_changing_credit() {
+    let env = Env::default();
+    let (_, usdc, contract_id) = setup(&env);
+    let client = MwangaLeaseClient::new(&env, &contract_id);
+    let operator = Address::generate(&env);
+    let customer = Address::generate(&env);
+    mint(&env, &usdc, &customer, 100_000_000);
+    let lease_id = create_lease(&env, &client, &operator, &customer, 5_000_000, 14, 0);
+    client.pay(&customer, &lease_id, &7);
+    client.issue_token(&operator, &lease_id, &TokenKind::Days, &7, &2, &16_609_796);
+    env.ledger().with_mut(|li| li.timestamp = 1_700_000_400);
+
+    let seq = client.issue_token(&operator, &lease_id, &TokenKind::Sync, &0, &3, &74_712_788);
+    assert_eq!(seq, 2);
+    assert_events(
+        &env,
+        &contract_id,
+        &[TokenIssued {
+            lease_id,
+            seq: 2,
+            kind: TokenKind::Sync,
+            value: SYNC_VALUE,
+            count: 3,
+            token: 74_712_788,
+        }
+        .to_xdr(&env, &contract_id)],
+    );
+    let lease = client.get_lease(&lease_id);
+    assert_eq!(lease.status, Status::Active);
+    assert_eq!(lease.paid_days, 7);
+    assert_eq!(lease.token_days, 7);
+    assert_eq!(lease.last_token_count, 3);
+    assert_eq!(lease.token_seq, 2);
+    let record = client.get_token(&lease_id, &2);
+    assert_eq!(record.kind, TokenKind::Sync);
+    assert_eq!(record.value, SYNC_VALUE);
+    assert_eq!(record.count, 3);
+    assert_eq!(record.issued_at, 1_700_000_400);
+}
+
+#[test]
+fn issue_sync_token_requires_zero_days_and_odd_next_count() {
+    let env = Env::default();
+    let (_, usdc, contract_id) = setup(&env);
+    let client = MwangaLeaseClient::new(&env, &contract_id);
+    let operator = Address::generate(&env);
+    let customer = Address::generate(&env);
+    mint(&env, &usdc, &customer, 100_000_000);
+    let lease_id = create_lease(&env, &client, &operator, &customer, 5_000_000, 14, 0);
+    client.pay(&customer, &lease_id, &7);
+
+    assert_eq!(
+        client.try_issue_token(&operator, &lease_id, &TokenKind::Sync, &1, &1, &74_712_788),
+        Err(Ok(Error::InvalidDays))
+    );
+    assert_eq!(
+        client.try_issue_token(&operator, &lease_id, &TokenKind::Sync, &0, &2, &74_712_788),
+        Err(Ok(Error::InvalidTokenCount))
+    );
+    assert_eq!(
+        client.try_issue_token(&operator, &lease_id, &TokenKind::Sync, &0, &3, &74_712_788),
+        Err(Ok(Error::InvalidTokenCount))
+    );
+    let lease = client.get_lease(&lease_id);
+    assert_eq!(lease.token_seq, 0);
+    assert_eq!(lease.last_token_count, 0);
+    assert!(client.list_tokens(&lease_id).is_empty());
+}
+
+#[test]
 fn cancel_lease_rules_and_auth() {
     let env = Env::default();
     let (_, usdc, contract_id) = setup(&env);
@@ -1277,6 +1347,9 @@ fn rules_helpers_validate_bounds_parity_and_overflow() {
     assert!(is_valid_ownership_count(1));
     assert!(is_valid_ownership_count(5));
     assert!(!is_valid_ownership_count(2));
+    assert!(is_valid_sync_count(1));
+    assert!(!is_valid_sync_count(2));
+    assert_eq!(SYNC_VALUE, 999);
 
     assert_eq!(payment_amount(5_000_000, 7), Ok(35_000_000));
     assert_eq!(payment_amount(i128::MAX, 2), Err(Error::MathOverflow));

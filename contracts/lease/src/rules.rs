@@ -11,6 +11,7 @@ pub const MAX_DAYS_PER_PAYMENT: u32 = 7;
 pub const MIN_TOKEN_DAYS: u32 = 1;
 pub const MAX_TOKEN_DAYS: u32 = 995;
 pub const OWNERSHIP_VALUE: u32 = 998;
+pub const SYNC_VALUE: u32 = 999;
 pub const MAX_TOKEN_VALUE: u32 = 999_999_999;
 pub const MAX_START_COUNT: u32 = 1_000_000;
 pub const MAX_INDEX_ENTRIES: u32 = 100;
@@ -54,6 +55,10 @@ pub fn is_valid_days_count(count: u32) -> bool {
 }
 
 pub fn is_valid_ownership_count(count: u32) -> bool {
+    !count.is_multiple_of(2)
+}
+
+pub fn is_valid_sync_count(count: u32) -> bool {
     !count.is_multiple_of(2)
 }
 

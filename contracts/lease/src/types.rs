@@ -32,6 +32,7 @@ pub enum Status {
 pub enum TokenKind {
     Days,
     Ownership,
+    Sync,
 }
 
 #[contracttype]

@@ -19,6 +19,7 @@ import {
 } from "@/lib/api";
 import { formatAmount7, shortAddress, statusLabel, tokenKindLabel } from "@/lib/format";
 import { CreateLeaseForm } from "./CreateLeaseForm";
+import { DisputesPanel } from "./DisputesPanel";
 import { TokenCard, type TokenCardData } from "./TokenCard";
 import { OperatorLedgerSkeleton } from "./Skeletons";
 
@@ -316,7 +317,12 @@ export function OperatorConsole({
                               >
                                 <span className="mono mini-token">{token.token}</span>
                                 <span className="muted small">
-                                  {token.kind === "ownership" ? "998" : `${token.value}d`}, c{token.count}
+                                  {token.kind === "ownership"
+                                    ? "998"
+                                    : token.kind === "sync"
+                                      ? "999"
+                                      : `${token.value}d`}
+                                  , c{token.count}
                                 </span>
                               </div>
                             ))}
@@ -377,6 +383,8 @@ export function OperatorConsole({
           </div>
         )}
       </section>
+
+      {hasKey ? <DisputesPanel assetLabel={assetLabel} /> : null}
     </div>
   );
 }

@@ -130,6 +130,35 @@ export function generateOwnershipToken(
   }
 }
 
+/**
+ * Generate a 9-digit OpenPAYGO counter-sync token (999, Set Time mode).
+ * The goal is to set the device count to the server count when it drifts.
+ * currentCount must come from lease.last_token_count on the chain.
+ */
+export function generateCounterSyncToken(
+  device: DeviceTokenConfig,
+  currentCount: number,
+): { token: string; count: number } {
+  const normalized = normalizeDevice(device);
+  normalizeCurrentCount(currentCount);
+  try {
+    const server = new Server({
+      key: normalized.key,
+      startingCode: normalized.startingCode,
+      startingCount: currentCount,
+    });
+    const token = normalizeToken(
+      server.generateTokenForValue(
+        constants.COUNTER_SYNC_VALUE,
+        constants.TOKEN_TYPE_SET_TIME,
+      ),
+    );
+    return { token, count: server.count };
+  } catch {
+    throw new Error("Token generation failed");
+  }
+}
+
 export function isNineDigitToken(value: unknown): value is string {
   return typeof value === "string" && TOKEN_PATTERN.test(value);
 }

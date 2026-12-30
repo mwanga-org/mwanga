@@ -3,7 +3,8 @@
   "networkPassphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "horizonUrl": "https://horizon-testnet.stellar.org",
-  "contract": "CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B",
+  "contract": "CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2",
+  "supportsCounterSync": true,
   "owner": "GAUBRHRMA2OTS2SL2IVHJXFA5KHUZNXHCWMLOXDUP3Y7SWFRW7XGDTVT",
   "operator": "GCPBJUL44ZCJAO5G4RQXIIWXAWWIZRM67DVLCX2F2HVDLTEXD7AHLHLH",
   "demoCustomer": "GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS",
@@ -20,6 +21,6 @@
     "totalDays": 14,
     "startCount": 0
   },
-  "deployedAtLedger": 6456473,
-  "notes": "Testnet only. Test USDC has no value. Redeployed 2026-12-26 with lease index cap 100 and TTL extension on views; fresh lease 1 pay/issue simulator proof is in docs/evidence.md."
+  "deployedAtLedger": 6520781,
+  "notes": "Testnet only. Test USDC has no value. Redeployed 2026-12-30 with TokenKind::Sync (999); fresh 999 flow proof is in docs/evidence.md."
 }

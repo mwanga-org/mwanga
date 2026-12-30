@@ -158,9 +158,10 @@ This matches the contract rule in `ARCHITECTURE.md` §4.7:
 
 - Days token: even count, value `1..=995`, `TOKEN_TYPE_ADD_TIME`.
 - Ownership token: odd count, value `998` (`constants.PAYG_DISABLE_VALUE`), mode `TOKEN_TYPE_SET_TIME`.
+- Counter-sync token (on testnet since 2026-12-30): odd count, value `999` (`constants.COUNTER_SYNC_VALUE`), mode `TOKEN_TYPE_SET_TIME`.
 - Count: `last_token_count + 1` or `+ 2`.
 
-No contract constant change is needed.
+These rules use the library constants; the 999 rule is on the deployed testnet contract.
 
 ## 8. 998 ownership semantics
 
@@ -176,7 +177,7 @@ Constants from `openpayg-token-node@1.0.0`:
 |---|---|
 | `MAX_ACTIVATION_VALUE` | 995 |
 | `PAYG_DISABLE_VALUE` | 998 |
-| `COUNTER_SYNC_VALUE` | 999 (stretch, not MVP) |
+| `COUNTER_SYNC_VALUE` | 999 (on testnet since 2026-12-30) |
 | `TOKEN_TYPE_SET_TIME` | 1 |
 | `TOKEN_TYPE_ADD_TIME` | 2 |
 

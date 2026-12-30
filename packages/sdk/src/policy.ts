@@ -55,7 +55,7 @@ export function canIssueOwnership(
 
 /**
  * The library's count rule: the next count is last + 1 or last + 2.
- * Add Time (days) uses an even count; Set Time / ownership uses an odd count.
+ * Add Time (days) uses an even count; Set Time / ownership / sync uses an odd count.
  */
 export function expectedNextCounts(lastTokenCount: number): {
   days: number;
@@ -77,7 +77,7 @@ export function isValidNextCount(
 ): boolean {
   if (!Number.isInteger(count) || count < 0) return false;
   const expected = expectedNextCounts(lastTokenCount);
-  return count === expected[kind];
+  return count === (kind === "days" ? expected.days : expected.ownership);
 }
 
 export function isValidTokenString(value: unknown): value is string {

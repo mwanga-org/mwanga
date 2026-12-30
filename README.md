@@ -15,7 +15,7 @@ Mwanga ("light" in Swahili) is PAYGo lease software on Stellar for energy device
 - Customer lease lookup: https://mwanga.up.railway.app/customer
 - Operator console with portfolio: https://mwanga.up.railway.app/operator
 - Public source repository: https://github.com/mwanga-org/mwanga
-- Testnet contract: `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` ([Stellar Expert](https://stellar.expert/explorer/testnet/contract/CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B))
+- Testnet contract: `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` ([Stellar Expert](https://stellar.expert/explorer/testnet/contract/CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2))
 
 ## What
 
@@ -31,7 +31,7 @@ What is new in Mwanga is a PAYGo lease product: a shared lease ledger, direct cu
 - **PAYGo customers:** connect a testnet Stellar wallet, pay for days, receive a 9-digit OpenPAYGO token and enter it in the simulated device. They can also use the hosted demo's test customer with no wallet.
 - **Device integrators:** use the open contract and token backend as a reference for lease state, counts and OpenPAYGO token issuance.
 
-Not for yet: real hardware control or firmware, mobile money, cards or bank rails, mainnet, real funds, KYC, credit scoring, on-chain refunds or disputes (an off-chain operator process is in [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md)), or a custom unlock format.
+Not for yet: real hardware control or firmware, mobile money, cards or bank rails, mainnet, real funds, KYC, credit scoring, customer-facing dispute forms, on-chain refunds or disputes (an operator-led capped flow and local dispute record are in [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md)), or a custom unlock format.
 
 ## How it works
 
@@ -102,7 +102,7 @@ Other commands:
 | `npm run backup` | Writes an encrypted SQLite snapshot to `data/backups/` (or `--out <dir>`). Use `npm run backup -- --restore <file> --to <dir>` to verify and restore. |
 | `npm run device-match -- --lease <id> --out <path>` or `--device-key-file <path>` | Local hardware-test helper. Exports a lease device key, starting code and start count to a new mode-600 JSON file, or imports a mode-600 device key file into the local device row after checks and an encrypted backup. Never prints the key. See [`docs/hardware-adapter.md`](docs/hardware-adapter.md). |
 | `npm run verify-tokens` | Runs 80 official OpenPAYGO vectors, the lifecycle scenario and golden fixtures. |
-| `npm run typecheck`, `npm test`, `npm run build` | SDK and web typecheck, SDK vitest plus 26 contract tests, and production build. |
+| `npm run typecheck`, `npm test`, `npm run build` | SDK and web typecheck, vitest (SDK and web) plus 28 contract tests, and production build. |
 
 Testnet sequence from an operator machine: `npm run fund` → `npm run seed` → `npm run doctor` → `npm run e2e` → `npm run fund` (to recycle the 7.00 testnet USDC spent by `e2e` back to the demo customer). Hosted check: `npm run doctor -- --remote https://mwanga.up.railway.app`.
 
@@ -120,7 +120,7 @@ Network: Stellar testnet only. Asset: testnet USDC, code `USDC`, issuer `GBBD47I
 
 | Item | Value |
 |---|---|
-| Contract | `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` |
+| Contract | `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` |
 | Owner (pause only) | `GAUBRHRMA2OTS2SL2IVHJXFA5KHUZNXHCWMLOXDUP3Y7SWFRW7XGDTVT` |
 | Operator | `GCPBJUL44ZCJAO5G4RQXIIWXAWWIZRM67DVLCX2F2HVDLTEXD7AHLHLH` |
 | Demo customer | `GC5OOOP2FQ6A4OERX7W7Q27QPWM666Q6QKGF4AILQEWUK7O2RHO22CBS` |
@@ -128,7 +128,7 @@ Network: Stellar testnet only. Asset: testnet USDC, code `USDC`, issuer `GBBD47I
 
 ### Hosted live app (deploy 2026-12-29)
 
-The hosted app runs deployment `124e6b3a-9862-470c-9d5d-31bb5c0abf27` from main `e6f51ad` (created 2026-12-29 06:15 UTC, `SUCCESS`; replaces `42b9ca4b`). It serves `/demo`, `/operator`, `/customer`, `/customer/[address]`, `/status`, `/api/health`, `/pay/[leaseId]` and `/simulator/[leaseId]`.
+The hosted app runs deployment `124e6b3a-9862-470c-9d5d-31bb5c0abf27` from main `e6f51ad` (created 2026-12-29 06:15 UTC, `SUCCESS`; replaces `42b9ca4b`). It still runs against the previous contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B`; it was not redeployed after the 2026-12-30 contract change. It serves `/demo`, `/operator`, `/customer`, `/customer/[address]`, `/status`, `/api/health`, `/pay/[leaseId]` and `/simulator/[leaseId]`.
 
 - **Pages live on the host:** `/status` shows the public health cards and the Payment watcher panel (last run time, leases checked, max lease id, errors, "Last run clean"). `/customer` accepts a Stellar public address and opens its read-only `/customer/[address]` lease view. `/operator` shows the portfolio summary over all leases. The main navigation links to Demo, Operator, Customer and Status.
 - **Hosted health check:** `/api/health` includes the watcher ledger and `watcherHealth`. It returns HTTP 503 with `ok: false` if the watcher records errors or stops updating (ledger older than 3 watcher intervals, at least 90 s; a stale or missing ledger is allowed during a startup grace period of the same length); `/status` shows a red alert. `npm run doctor -- --remote https://mwanga.up.railway.app` fails on the same conditions.
@@ -136,9 +136,9 @@ The hosted app runs deployment `124e6b3a-9862-470c-9d5d-31bb5c0abf27` from main 
 - **Hosted backup scheduler:** the script and the scheduler share one backup core in `scripts/backup-core.ts`. `/api/health` at 2026-12-29 06:17 UTC showed `backup` `{ at: 1798525015, ok: true, file: "mwanga-2026-12-29T06-16-55-587Z.db.enc", bytes: 172097, error: null }` and `backupHealth` `{ ok: true, state: "ok", message: null, intervalHours: 24 }`.
 - **Checks and latest snapshot (2026-12-29 06:17 UTC):** `/api/health` returned HTTP 200 with `ok: true`, `lowFunds: false`, `errors: []`, watcher 13 leases checked, max lease id 19, errors 0, `watcherHealth.ok: true`; `/status` returned HTTP 200. Remote `npm run doctor -- --remote https://mwanga.up.railway.app`: 13 pass, 0 warn, 0 fail. The 05:57 UTC check of deployment `42b9ca4b` is recorded in [`docs/evidence.md`](docs/evidence.md).
 
-### Fresh testnet flow, lease #1 (redeploy 2026-12-26)
+### Fresh testnet flow, lease #1 (redeploy 2026-12-26, previous contract)
 
-The current contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` was deployed on 2026-12-26 with the lease index cap (100 entries) and TTL extension on views. Lease #1: 14 days at 0.50 testnet USDC/day, start count 0. Six on-chain transactions prove creation, two direct customer-to-operator payments, two days tokens and the 998 ownership token. Contract USDC balance stayed `0`. Tokens are zero-padded to 9 digits on display.
+This proof is on the previous contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B`, deployed on 2026-12-26 with the lease index cap (100 entries) and TTL extension on views. Lease #1: 14 days at 0.50 testnet USDC/day, start count 0. Six on-chain transactions prove creation, two direct customer-to-operator payments, two days tokens and the 998 ownership token. Contract USDC balance stayed `0`. Tokens are zero-padded to 9 digits on display. The current contract `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` was deployed on 2026-12-30 with `TokenKind::Sync` (999); its fresh 999 flow on lease #1 is in [`docs/evidence.md`](docs/evidence.md).
 
 | Step | Transaction | Token / count | Simulator and state result |
 |---|---|---|---|
@@ -156,7 +156,7 @@ The current contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` 
 - **Fund and seed:** after the two runs, `npm run fund` moved 42.00 testnet USDC from operator to demo customer (tx [88d60d4c…](https://stellar.expert/explorer/testnet/tx/88d60d4c107c945abc85e09a93f3d18cdf0d16748e38d8ac784b5c909935ee11)) and restored demo customer 50.00 USDC and operator 0.00 USDC. `npm run seed` created demo lease `#5` (tx [91e40e13…](https://stellar.expert/explorer/testnet/tx/91e40e13d7c2a0f9ae4b6c59c7af1c3a5d4bfa54fbd64982c8065ffd2dece78d)).
 - **Hosted demo on the current contract:** hosted Run #5 (lease `#6`) completed in 29.0 s with six testnet transactions: [create](https://stellar.expert/explorer/testnet/tx/bb2a5e30bb41047fc6468c5f04fb6374752b6620540ba0928aad0bb02c7e6022), [pay 7](https://stellar.expert/explorer/testnet/tx/4876c24da2f754904370c4db0edc4bcdef5251b5ac37a9afd51782182a6ed82a), [issue 7](https://stellar.expert/explorer/testnet/tx/737c1ffb4dc2ff66327cad5e2b148499843c12f0abaf4b1c0abe0f39e74e857f), [pay 7 more](https://stellar.expert/explorer/testnet/tx/8d2c898f8a0140f40f037faa1847a377bbf87d35be2f6b19939582632e3b1a07), [issue 7 more](https://stellar.expert/explorer/testnet/tx/bef1ac4d8bdd8eef39535957f4a3488b4a5d863526bb03c26b81578b797b0d2d), [issue 998](https://stellar.expert/explorer/testnet/tx/230aa7e792aca1f51dec916ba5d17b1f1a6dc58d74a0fa80a25f29e344e78f9c). Tokens: `984593701` (days 7, count 2), `795466701` (days 7, count 4), `423433692` (998 ownership, count 5). The live device card showed PAYGo disabled, 14.00 days left, last count 5, accepted tokens 3. No browser console errors. After the run, `npm run fund` moved 7.00 testnet USDC back to the demo customer (tx [b39fef35…](https://stellar.expert/explorer/testnet/tx/b39fef358a59d823490628d49da5de1e67a6bec2aa0300185a8e8fab304f3fb1)) and restored demo customer 50.00 USDC and operator 0.00 USDC.
 - **Health:** `npm run doctor` runs 11 local checks on the current contract; the local payment watcher check fails if the ledger records errors and warns if it is missing or older than 3 watcher intervals. With `--remote https://mwanga.up.railway.app` it runs 13 checks; the remote health and watcher checks fail if the watcher records errors, stops updating (ledger older than 3 intervals, at least 90 s), or has no valid ledger. The hosted `/api/health` returns HTTP 503 with `ok: false` in those cases (after a startup grace period of 3 intervals, at least 90 s, for a stale or missing ledger; recorded errors always fail), and `/status` shows a red watcher alert. Remote checks pass (`ok: true`, `lowFunds: false`, `canRun: true`).
-- **Checks:** `npm run verify-tokens` passes (80/80 vectors encode and decode; lifecycle scenario and golden fixtures pass). `npm test` passes 20 SDK tests (1 live read-only test skipped by default) and 26 contract tests; the read-only live test (`MWANGA_LIVE_TESTNET=1`) passes against the current contract. `cargo fmt --check`, `cargo clippy -- -D warnings`, `npm run typecheck`, `npm run build` and `npm run verify-tokens` pass locally. The CI workflow runs these with no secrets. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on push commit `d6a3f86`: both jobs (`SDK and web`, `Contracts`) concluded `success`. The only annotation is a Node.js 20 deprecation warning for `actions/checkout@v4`. A clean clone from GitHub also ran `npm ci` then `npm run demo` (see `docs/evidence.md`).
+- **Checks:** `npm run verify-tokens` passes (80/80 vectors encode and decode; lifecycle scenario and golden fixtures pass). `npm test` passes 68 offline tests (1 live read-only test skipped by default) and 28 contract tests; the read-only live test (`MWANGA_LIVE_TESTNET=1`) is skipped by default. `cargo fmt --check`, `cargo clippy -- -D warnings`, `npm run typecheck`, `npm run build` and `npm run verify-tokens` pass locally. The CI workflow runs these with no secrets. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on push commit `d6a3f86`: both jobs (`SDK and web`, `Contracts`) concluded `success`. The only annotation is a Node.js 20 deprecation warning for `actions/checkout@v4`. A clean clone from GitHub also ran `npm ci` then `npm run demo` (see `docs/evidence.md`).
 - **Earlier evidence:** checks dated 2026-12-23 to 2026-12-26 on the previous contract instance (`CCFUX…LZCK`) remain in `docs/evidence.md` as history; the links above are for the current contract.
 - **Contract verification:** `stellar contract verify` is not supported by the pinned Stellar CLI `30.0.1` (`error: unrecognized subcommand 'verify'`). No source/WASM verification claim is made. Deployment and read-only config/balance checks are used instead.
 
@@ -190,22 +190,22 @@ What Mwanga adds on top, and what you can verify from this repository:
 - **An official-decoder simulator** that rejects replayed tokens (`value = -2`) and keeps accepted tokens in SQLite.
 - **Operator console** (create lease, view credit, issue days or 998 ownership token) and a **customer pay page** that signs `pay` in the browser.
 - **One-command local setup** (`npm run demo`) and a **hosted one-button demo** with no wallet and transaction links.
-- **Honest limits** written down: no mainnet, no hardware, no on-chain refunds, no audit claim. (Payment watcher and hosted backup scheduler are built; the refund process is documented off-chain.)
+- **Honest limits** written down: no mainnet, no hardware, no on-chain refunds, no audit claim. (Payment watcher and hosted backup scheduler are built; refunds are operator-led and capped, with a local dispute record.)
 
 OpenPAYGO is an open standard and is not ours. See also [`docs/security.md`](docs/security.md).
 
 ## Testnet limits
 
 - **Testnet only.** No mainnet, no real funds, no audit, no production or bank-grade claim. Testnet USDC has no value.
-- **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. For the hackathon, the device stays simulated. A first real-device test plan is written, but no date or owner is set yet, and no real hardware, firmware or keypad has been tested. The official OpenPAYGO C device implementation accepted the testnet lease #22 tokens in a desktop test (see [`docs/hardware-adapter.md`](docs/hardware-adapter.md)); that is a software decoder test, not hardware.
+- **Simulated device only.** The device is a simulator that runs the official OpenPAYGO decoder. For the hackathon, the device stays simulated. A first real-device test plan is written, but no date or owner is set yet, and no real hardware, firmware or keypad has been tested. The official OpenPAYGO C device implementation accepted the testnet lease #22 tokens and a 999 counter-sync test token in a desktop test (see [`docs/hardware-adapter.md`](docs/hardware-adapter.md)); that is a software decoder test, not hardware. The 999 path is on the current testnet contract; fresh 999 testnet evidence is in [`docs/evidence.md`](docs/evidence.md). The app has no 999 issue path.
 - **Test keys in the demo.** The demo operator and demo customer keys are testnet keys on the server. Device keys are test keys in the server SQLite file. A live service would need a KMS or HSM and per-operator key custody.
 - **Contract trust boundary.** The contract enforces payment destination, payer identity, credit bounds, status, token order and ownership. It cannot verify token digits; the device does. The operator is trusted to issue and deliver tokens after payment. A payment watcher now polls leases and issues tokens for paid credit, including payments made outside the pay page.
-- **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; refunds and disputes are off-chain and operator-led. A clear manual process is in [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md); the app has no automatic refund or dispute flow. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk.
+- **Payments and disputes.** No escrow, no refund, no chargeback and no dispute process on-chain. Once `pay` confirms, the USDC sits with the operator; refunds and disputes are off-chain and operator-led. `/operator` has a Refunds and disputes panel and `/api/disputes` keeps a local dispute record. The operator can send a capped direct testnet USDC refund from the operator wallet to the lease customer: 20.00 USDC per lease and never more than the lease paid. A refund does not change the lease on-chain. The contract enforces only credit, status, parity and count order. The operator carries payment and delivery risk. See [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md).
 - **Wallets.** Browser wallet-signed `pay` was tested with the Albedo web wallet via Stellar Wallets Kit. The kit is initialised with `defaultModules()`, which includes Freighter (Varial), xBull, Lobstr, Albedo and Hana. The installed LOBSTR extension (`2.2.0`) was tried on 2026-12-27, but it needs pairing with the LOBSTR mobile app on a phone to connect; the test stopped at connect, so no extension-signed payment was completed. Freighter is not installed. The hosted demo needs no wallet.
 - **Hosted demo.** One run at a time, 30 s cooldown, 20 runs per day, low-funds guard. The hosted app uses a single Node process and persistent SQLite on a mounted disk; do not use a serverless or ephemeral filesystem. Hosted uptime is not guaranteed. Each run spends 7.00 testnet USDC from the demo customer; run `npm run fund` to recycle it back to 50.00.
 - **Simulator limits.** Days left count from simulator rebuild time. Counts, replay rejection and PAYGo state are exact rebuilds from accepted tokens. The waiting period after an invalid token lives in server memory and resets on restart.
 - **Protocol limits.** Fixed asset set in the contract at deploy (testnet USDC). Payments are 1, 3 or 7 days (contract accepts 1..=7). Demo lease is 14 days at 0.50 USDC/day. No mobile money, cards, banks, KYC, credit, loans, multi-asset leases, swaps, bridging or privacy.
-- **Unsupported verification; CI observed.** `stellar contract verify` is not supported by pinned Stellar CLI `30.0.1`; no source/WASM verification claim is made. GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; one Node.js 20 deprecation annotation for `actions/checkout@v4`). `node:sqlite` is experimental and prints a warning.
+- **Unsupported verification; CI observed.** `stellar contract verify` is not supported by pinned Stellar CLI `30.0.1`; no source/WASM verification claim is made. The source build and testnet deployed WASM hash match (`8836e9e1…291ad6`, see [`docs/audit-readiness.md`](docs/audit-readiness.md)). GitHub Actions run [51574231457](https://github.com/mwanga-org/mwanga/actions/runs/51574231457) passed on commit `d6a3f86` (both jobs `success`; one Node.js 20 deprecation annotation for `actions/checkout@v4`). `node:sqlite` is experimental and prints a warning.
 - **Market context.** The product serves time-based PAYGo devices that use OpenPAYGO Token. The MVP demo device is a solar home system.
 - **Demo video:** https://www.youtube.com/watch?v=zdkcD9p6m5I (hosted `/demo` run #9, lease #10. It does not show replay rejection or a separate ownership token step.)
 
@@ -223,12 +223,12 @@ Each device has a 16-byte OpenPAYGO key. The starting code is derived from the k
 
 | Feature | Status |
 |---|---|
-| S1 Counter-sync token (999) | Not built |
+| S1 Counter-sync token (999) | Built in contract source, SDK and simulator; deployed on testnet 2026-12-30 with fresh 999 flow evidence and local Node/C decoder tests. No app issue path; `supportsCounterSync: true`. |
 | S2 Payment watcher | Built and live: polls leases every 30 s and issues tokens for paid credit; hosted ledger proof on lease #13; status, health and remote doctor fail on watcher errors or a stale ledger |
 | S3 Operator portfolio view | Built: aggregates all leases, paid days and unissued credit in the operator console |
 | S4 Hardware path notes | Done as notes plus an official C device implementation test; no hardware adapter module and no physical hardware tested |
 
-S2 is built, verified on testnet and live on the host (a direct CLI payment on lease #13 produced both tokens automatically). S3 is built (server-side portfolio aggregate over the whole lease table, shown on `/operator`). S4 is the hardware path notes plus a test with the official OpenPAYGO C device implementation; no hardware adapter module and no physical hardware test exist. S1 (counter sync 999) is not built.
+S2 is built, verified on testnet and live on the host (a direct CLI payment on lease #13 produced both tokens automatically). S3 is built (server-side portfolio aggregate over the whole lease table, shown on `/operator`). S4 is the hardware path notes plus tests with the official OpenPAYGO C device implementation; no hardware adapter module and no physical hardware test exist. S1 (counter sync 999) is built in contract source, SDK and simulator, deployed on testnet, and tested with local and fresh testnet evidence. There is no app issue path for it. The hosted app was not redeployed after the contract change.
 
 ## Security
 
@@ -241,7 +241,8 @@ The trust model, threat notes, key handling, contract guarantees and known limit
 - [`docs/security.md`](docs/security.md) — security and trust model.
 - [`docs/spikes.md`](docs/spikes.md) — S1–S4 validation results and limits.
 - [`docs/hardware-adapter.md`](docs/hardware-adapter.md) — hardware path, official C device test, first hardware test plan and untested list.
-- [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md) — off-chain refund and dispute process (manual, operator-led).
+- [`docs/refunds-and-disputes.md`](docs/refunds-and-disputes.md) — operator-led refund flow (capped testnet USDC transfer) and local dispute record.
+- [`docs/audit-readiness.md`](docs/audit-readiness.md) — I1–I12 test map, frozen contract interface and source/deployed WASM hash. Not an audit.
 - [`docs/future-work.md`](docs/future-work.md) — design starts and blockers for follow-up work.
 - [`docs/wallet-tests.md`](docs/wallet-tests.md) — wallet test record and Freighter test plan.
 - [`docs/operations.md`](docs/operations.md) — backup scheduler, key custody plan, status page and watcher notes.

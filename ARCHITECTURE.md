@@ -282,6 +282,10 @@ Any address can create a lease and become the operator of that lease. The operat
      b. Require count % 2 == 1 (InvalidTokenCount).   // Set Time / Disable uses odd counts
      c. Require paid_days == total_days (NotFullyPaid).
      d. lease.status = Owned. value = OWNERSHIP_VALUE (998).
+   Sync (on testnet since 2026-12-30):
+     a. Require days == 0 (InvalidDays).
+     b. Require count % 2 == 1 (InvalidTokenCount).   // Set Time / Counter Sync uses odd counts
+     c. value = SYNC_VALUE (999). No credit or status change.
 7. lease.token_seq += 1; lease.last_token_count = count.
    seq = lease.token_seq.
    Store TokenRecord { lease_id, seq, kind, value, count, token, issued_at: now }.
@@ -293,7 +297,7 @@ Any address can create a lease and become the operator of that lease. The operat
 Why these rules (confirmed from the `openpayg-token-node` 1.0.0 source in spike S1):
 - `getNextCount(count, mode)` gives an **even** new count for Add Time and an **odd** new count for Set Time. For Add Time: odd count → `count + 1`, even count → `count + 2`. For Set Time: even count → `count + 1`, odd count → `count + 2`. So a same-type next token jumps by 2, a type switch jumps by 1, and every valid next count is `last + 1` or `last + 2`.
 - The library's own lifecycle scenario generates the disable token with `generateTokenForValue(998, TOKEN_TYPE_SET_TIME)`. The value 998 is the OpenPAYGO `PAYG_DISABLE_VALUE`.
-- The value carried by a days token must be in 1..=995 (OpenPAYGO activation limit). The contract does not allow 0, 996, 997, 998 or 999 as a days token. 998 is allowed only as an Ownership token. (Counter sync 999 is not in the MVP, ST1.)
+- The value carried by a days token must be in 1..=995 (OpenPAYGO activation limit). The contract does not allow 0, 996, 997, 998 or 999 as a days token. 998 is allowed only as an Ownership token. 999 is allowed only as a Sync token (on testnet since 2026-12-30).
 
 What the contract does **not** verify: the token digits. The contract has no device key and must not have one. The digits are checked by the device (the simulator in the demo) with the official decoder. The contract verifies credit, status, parity and count order. This is stated in the README.
 
@@ -948,7 +952,7 @@ S1 and S2 passed on 2026-12-22, and S3 and S4 passed on the same day. The asset 
 
 ## 15. Future designs (not in the MVP)
 
-- **ST1 Counter-sync token (999).** Add `TokenKind::Sync`. Operator only; Active lease; `days == 0`; `count` follows the +1/+2 jump (either parity, as the library's scenario uses Add Time mode); value = 999. No credit change, no status change; stores a record and emits `token_issued`. The service uses `Server.generateTokenForValue(999, ...)`; the simulator shows "counter synced". Not part of the current MVP.
+- **ST1 Counter-sync token (999).** Built and deployed on testnet on 2026-12-30: `TokenKind::Sync`. Operator only; Active lease; `days == 0`; odd count (Set Time mode); `count` follows the +1/+2 jump; value = 999. No credit change, no status change; stores a record and emits `token_issued`. The SDK provides `generateCounterSyncToken`. The app has no 999 issue path.
 - **ST2 Payment watcher.** A small worker in the app polls `payment_recorded` events (or lease state) for leases with `paid_days > token_days` and issues the token automatically. Handles payments made outside the pay page (for example from a wallet CLI). Note: RPC `queryEvents` is beta; polling `getEvents` from the last seen ledger is the fallback.
 - **ST3 Operator portfolio view.** SQL over leases and tokens: USDC collected per lease, days paid vs total, active vs owned, tokens issued, average days per payment. No due dates (the ledger has no clock).
 - **ST4 Hardware adapter notes.** A short `docs/hardware.md`: OpenPAYGO documentation links, test vectors, what a firmware team must implement (key, starting code, count parity, 998 handling), and what we did not test. No physical hardware is part of this project.

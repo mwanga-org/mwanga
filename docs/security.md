@@ -2,19 +2,20 @@
 
 **Status:** MVP on Stellar testnet only. Not audited, not mainnet-ready and not a production security claim.
 
-- Contract: `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` (`contracts/lease`).
+- Contract: `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` (`contracts/lease`).
 - Asset: Stellar testnet USDC, SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`, 7 decimals.
 - Trust model source: `ARCHITECTURE.md` §9.
 - Evidence and transaction hashes: `docs/evidence.md`.
 
 ## 1. What the contract guarantees
 
-These rules are enforced by `mwanga-lease` and covered by the 26 contract unit tests and the testnet `e2e` negative checks.
+These rules are enforced by `mwanga-lease` and covered by the 28 contract unit tests and the testnet `e2e` negative checks.
 
 - **Payment destination.** In `pay`, the receiver is `lease.operator`, fixed at lease creation. No caller can redirect a payment.
 - **Payer identity.** Only `lease.customer` can pay. Both the Soroban auth check and the address equality check must pass. A third party cannot pay for, or take over, a lease.
 - **Paid and tokenised day bounds.** `token_days <= paid_days <= total_days`. `pay` rejects a payment that exceeds the lease or an amount outside 1..=7 days. `issue_token` rejects days that exceed untokenised credit.
-- **Token order.** A days token needs an even count. An ownership token needs an odd count. Every count must be `last_token_count + 1` or `+ 2`. Token records are append-only.
+- **Token order.** A days token needs an even count. An ownership or counter-sync token needs an odd count. Every count must be `last_token_count + 1` or `+ 2`. Token records are append-only.
+- **Counter sync (999).** A sync token is operator-only, needs an active lease, `days == 0`, an odd count and the next count jump. It changes only `last_token_count` and `token_seq` and stores a record; it does not change credit, status or USDC. This rule is on the deployed testnet contract and covered by contract tests and fresh testnet evidence.
 - **Ownership.** The 998 token is issued only when `paid_days == total_days`, with `days == 0`, at most once. It sets the lease to `Owned` and ends further payments and token issues.
 - **Cancel.** Only the operator can cancel, and only while the lease is `Active` with `paid_days == 0`. A lease with payments cannot be cancelled.
 - **Pause.** The owner can pause the contract. Paused blocks `create_lease`, `pay` and `issue_token`. Views still work, and `cancel_lease` still works for an unpaid lease. The owner has no function to move funds or issue tokens.
@@ -23,11 +24,11 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 
 ## 2. What is trusted (off-chain)
 
-- **Token digits.** The contract cannot check OpenPAYGO token digits because the device key is not on-chain. The contract checks credit, status, parity and count order. The device checks the digits. The demo proves the token format with `openpayg-token-node@1.0.0` and its official `Meter` decoder; see `docs/interop.md`.
+- **Token digits.** The contract cannot check OpenPAYGO token digits because the device key is not on-chain. The contract checks credit, status, parity and count order. The device checks the digits, including for a 999 counter-sync token. The demo proves the token format with `openpayg-token-node@1.0.0` and its official `Meter` decoder; see `docs/interop.md`.
 - **Device keys.** The operator holds the device keys, as in normal PAYGo. On the hosted demo they are test keys in the server's SQLite file. A live deployment would need a KMS or HSM with per-operator access. No security claim is made about key storage in this demo.
 - **Token delivery.** The contract does not force an operator to issue a token after a payment. The customer can see paid days on-chain, and the operator's business depends on delivering tokens. In the web app, the pay page issues the token automatically after payment confirms. A payment watcher now polls leases and issues tokens for paid credit, including payments sent directly from a wallet.
 - **Receiving address.** `pay` sends USDC to `lease.operator`. If an operator uses a hot key, that is the operator's risk. The demo operator is a testnet key held by the server.
-- **Refunds and disputes.** There is no refund or chargeback path on-chain. Refunds are off-chain and operator-led. A manual process is documented in `docs/refunds-and-disputes.md`; no automatic refund or dispute flow is implemented.
+- **Refunds and disputes.** There is no refund or chargeback path on-chain. Refunds are off-chain and operator-led. `/operator` and `/api/disputes` (operator key required) keep a local dispute row and can send a capped direct testnet USDC refund from the operator wallet to the lease customer. Cap: 20.00 USDC per lease and no more than the lease paid. The flow is in `docs/refunds-and-disputes.md`. A refund does not change lease state, and there is no customer-facing dispute form or third-party arbitration.
 - **Hosted demo keys.** `OPERATOR_SECRET` and `DEMO_CUSTOMER_SECRET` are testnet keys stored as host environment variables, with small test balances. The deploy key (`DEPLOY_SECRET`) is not on the host. Demo keys and device keys are test-only.
 
 ## 3. Threat notes
@@ -39,6 +40,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 | Operator issues more token days than paid? | Revert `CreditExceeded`. |
 | Operator reuses a token count or picks a bad parity? | Revert `InvalidTokenCount`. A device would reject such a token too. |
 | Operator issues 998 before full payment? | Revert `NotFullyPaid`. |
+| Operator issues a bad 999 counter-sync token? | Revert unless the lease is active, `days == 0`, the count is odd and the count is the next valid count. A sync token changes no credit or status. |
 | Operator cancels after taking money? | Revert `LeaseHasPayments`. |
 | Admin steals funds or issues tokens? | The owner has no such function. There are no funds in the contract. The owner can only pause. |
 | Fake token at the device? | The official `Meter` rejects it (`invalid`). An invalid entry starts the Meter waiting period. |
@@ -70,7 +72,7 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 
 ## 5. Controls checked by tests and scripts
 
-- **Contract unit tests:** 26 tests pass for auth, customer/operator equality, payment moves, zero contract balance, credit bounds, count parity and jump, ownership preconditions, cancel rules, pause rules, views, TTL extension and the index cap.
+- **Contract unit tests:** 28 tests pass for auth, customer/operator equality, payment moves, zero contract balance, credit bounds, count parity and jump, ownership preconditions, counter-sync rules, cancel rules, pause rules, views, TTL extension and the index cap. `docs/audit-readiness.md` maps invariants I1–I12 to these tests and to `e2e` checks.
 - **Protocol flow:** `npm run e2e` passes on testnet twice in a row and again after review. It checks the full days and ownership flow, replay rejection, and negative simulations for wrong count, overpay (exceed lease), non-operator and non-customer. It also checks lease cancellation on an unpaid lease.
 - **Token self-test:** `npm run doctor` generates a throwaway key and checks that the days token is accepted and the 998 token disables PAYGo.
 - **Simulator:** uses the official OpenPAYGO `Meter`; replay returns `old token` with `value = -2`; accepted history excludes used and invalid tokens.
@@ -81,16 +83,16 @@ These rules are enforced by `mwanga-lease` and covered by the 26 contract unit t
 
 ## 6. Known limits and open security items
 
-- No third-party audit. Do not call this contract audited, production-ready or bank-grade.
+- No third-party audit. Do not call this contract audited, production-ready or bank-grade. Audit preparation (invariant-to-test map, frozen interface, source and deployed WASM hash) is in `docs/audit-readiness.md`.
 - Testnet only. Testnet USDC has no value. There is no mainnet deployment.
 - No real hardware. The device is a server-side simulator that runs the official OpenPAYGO decoder. No firmware, keypad, BLE, GSM or WiFi device was tested.
 - Device keys are test keys encrypted at rest in SQLite with a key derived from the server environment. A live service would need a KMS/HSM, per-operator key isolation, key rotation and operational controls.
 - The contract owner is fixed at deploy; there is no `transfer_owner` function. To change the owner, deploy a new contract instance.
-- The current testnet contract `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` was redeployed on 2026-12-26 with the index cap (100 entries) and view TTL extensions. The previous contract `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` is historical. A source change needs a new deploy and fresh evidence to take effect on testnet.
+- The current testnet contract `CCI3MWE2GHLOZIMYKW3ZOO6DZZD2NG2W7IBOODLU6XAOX37FMB4X4UC2` was deployed on 2026-12-30 with `TokenKind::Sync` (999). The previous contracts `CASRX4QFNMXZIHLOB2U7GIU2DBNB63OZGQ7YA4N2J3LHQMGGBA424M6B` and `CCFUXFBZIDNBJSB6Q7WYTFA5SEQP3HYSHI2KB72ARP5DT2VE5A55LZCK` are historical. A source change needs a new deploy and fresh evidence to take effect on testnet. The app has no 999 issue path.
 - Backups run from an in-process scheduler in the hosted app (default every 24 h when `HOSTED_DEMO=1`) and from `npm run backup`. Snapshots stay on the same data volume as SQLite; no off-host copy is configured. Copy snapshots off-host if you need protection from loss of the whole volume. Key custody is still demo-grade: testnet keys in host environment variables and device keys encrypted with an app-held key; no KMS/HSM is built.
 - The contract does not verify token digits. The operator is trusted to generate valid tokens and deliver them after payment.
 - A payment watcher polls leases every 30 s and issues tokens for paid credit, including payments outside the pay page. Manual issue remains available.
-- No refunds, chargebacks, escrow or dispute process on-chain. Refunds and disputes are off-chain and operator-led (`docs/refunds-and-disputes.md`).
+- No refunds, chargebacks, escrow or dispute process on-chain. Refunds and disputes are off-chain and operator-led (`docs/refunds-and-disputes.md`). The app records disputes in local SQLite and can send capped testnet USDC refunds from the operator wallet; the cap and paid-amount checks are app-level, not contract rules.
 - The simulator waiting period lives in server memory and resets on restart. Days left count from simulator rebuild time; counts, replay rejection and PAYGo state are rebuilt from accepted tokens.
 - Only the Albedo web wallet path was tested in a browser. Browser extension wallets were not tested.
 - `npm run e2e` spends 7.00 testnet USDC from the demo customer per run; `npm run fund` recycles USDC from the operator back to the demo customer to keep the hosted demo float at the 50.00 target.
